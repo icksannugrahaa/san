@@ -252,9 +252,9 @@ final class PhoneBridgeStore: ObservableObject {
 
     // MARK: - File Transfer (Mac ↔ Android, automatic + manual sequential queue)
 
-    private static let syncedHashesKey = "san.phone.syncedFileHashes.v1"
-    private var syncedFileHashes: [String] = UserDefaults.standard.stringArray(forKey: "san.phone.syncedFileHashes.v1") ?? []
-    private var outboundFileQueue: [(url: URL, force: Bool, silent: Bool)] = []
+    private static let syncedHashesKey = "san.phone.syncedFileHashes.v2"
+    private var syncedFileHashes: [String] = UserDefaults.standard.stringArray(forKey: "san.phone.syncedFileHashes.v2") ?? []
+    private var outboundFileQueue: [(url: URL, force: Bool, silent: Bool, persist: Bool)] = []
     private var isSendingFile = false
 
     private func rememberSyncedFileHash(_ sha: String) {
@@ -268,27 +268,55 @@ final class PhoneBridgeStore: ObservableObject {
         UserDefaults.standard.set(syncedFileHashes, forKey: Self.syncedHashesKey)
     }
 
+    private func forgetSyncedFileHash(_ sha: String?) {
+        guard let clean = sha?.lowercased(), !clean.isEmpty else { return }
+        syncedFileHashes.removeAll { $0 == clean }
+        UserDefaults.standard.set(syncedFileHashes, forKey: Self.syncedHashesKey)
+    }
+
     private func hasSyncedFileHash(_ sha: String) -> Bool {
         syncedFileHashes.contains(sha.lowercased())
     }
 
-    /// Automatically syncs newly added or backlog shelf files to the paired Android phone (skips already-synced SHA-256).
+    /// Automatically syncs Mac Files & Shelf items to the paired Android phone as ephemeral shelf entries (not persisted to Downloads/SAN until explicitly saved).
     func autoSyncFilesToPhone(_ urls: [URL], silent: Bool = false) {
         guard canShareFiles, !urls.isEmpty else { return }
         for url in urls {
-            outboundFileQueue.append((url: url, force: false, silent: silent))
+            outboundFileQueue.append((url: url, force: !silent, silent: silent, persist: false))
         }
         drainOutboundFileQueue()
     }
 
-    /// Manually sends a file to the paired Android phone (always sends even if previously synced).
+    /// Explicitly saves a file to the paired Android phone's Downloads/SAN folder and permanent history.
     func sendFileToPhone(_ url: URL) {
         guard canShareFiles else {
             showTemporaryStatus("Android phone not connected")
             return
         }
-        outboundFileQueue.append((url: url, force: true, silent: false))
+        outboundFileQueue.append((url: url, force: true, silent: false, persist: true))
         drainOutboundFileQueue()
+    }
+
+    /// Notifies Android to remove an unsaved shelf item when deleted from Mac Files & Shelf.
+    func notifyFileRemoved(sha256: String?, name: String) {
+        forgetSyncedFileHash(sha256)
+        guard canShareFiles else { return }
+        AndroidLinkService.shared.sendFileLine([
+            "type": "fileRemove",
+            "sha256": sha256?.lowercased() ?? "",
+            "name": name,
+        ])
+    }
+
+    /// Notifies Android to clear all unsaved shelf items when Mac Files & Shelf is cleared.
+    func notifyFilesCleared() {
+        syncedFileHashes.removeAll()
+        UserDefaults.standard.set(syncedFileHashes, forKey: Self.syncedHashesKey)
+        guard canShareFiles else { return }
+        AndroidLinkService.shared.sendFileLine([
+            "type": "fileRemove",
+            "clearAll": true,
+        ])
     }
 
     private func drainOutboundFileQueue() {
@@ -302,6 +330,7 @@ final class PhoneBridgeStore: ObservableObject {
         let url = next.url
         let force = next.force
         let silent = next.silent
+        let persist = next.persist
         let name = url.lastPathComponent
 
         Task.detached(priority: .userInitiated) {
@@ -336,7 +365,7 @@ final class PhoneBridgeStore: ObservableObject {
 
             await MainActor.run {
                 if !silent {
-                    self.activeTransferText = "Sending \(name)…"
+                    self.activeTransferText = persist ? "Saving \(name) to phone…" : "Syncing \(name)…"
                     self.activeTransferProgress = 0.02
                 }
                 AndroidLinkService.shared.sendFileLine([
@@ -347,6 +376,7 @@ final class PhoneBridgeStore: ObservableObject {
                     "mime": mime,
                     "sha256": sha,
                     "chunks": totalChunks,
+                    "persist": persist,
                 ])
             }
 
@@ -376,7 +406,10 @@ final class PhoneBridgeStore: ObservableObject {
                 AndroidLinkService.shared.sendFileLine(["type": "fileEnd", "id": id])
                 self.rememberSyncedFileHash(sha)
                 if !silent {
-                    self.showTemporaryStatus("Synced \(name) → \(self.primaryDeviceName) ✓")
+                    let msg = persist
+                        ? "Saved \(name) to \(self.primaryDeviceName) ✓"
+                        : "Synced \(name) → \(self.primaryDeviceName) ✓"
+                    self.showTemporaryStatus(msg)
                 }
             }
         }

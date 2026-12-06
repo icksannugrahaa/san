@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.app.NotificationCompat
+import androidx.core.content.FileProvider
 import id.my.sandroid.san.MainActivity
 import id.my.sandroid.san.R
 import id.my.sandroid.san.link.DesktopLink
@@ -52,6 +53,8 @@ data class SyncedFileRecord(
     val ts: Long,
     val mime: String = "*/*",
     val sha256: String = "",
+    val savedToDevice: Boolean = true,
+    val cachePath: String? = null,
 )
 
 /**
@@ -94,6 +97,7 @@ class SyncHubStore(
         val mime: String,
         val sha256: String,
         val expectedChunks: Int,
+        val persist: Boolean = true,
         val chunks: MutableMap<Int, ByteArray> = HashMap(),
     )
 
@@ -309,7 +313,15 @@ class SyncHubStore(
 
     private fun loadFiles() {
         runCatching {
-            fileHistory = decodeFileList(prefs.getString(KEY_FILE_HISTORY, null))
+            val loaded = decodeFileList(prefs.getString(KEY_FILE_HISTORY, null))
+            val valid = loaded.filter { rec ->
+                if (rec.savedToDevice) true
+                else !rec.cachePath.isNullOrBlank() && File(rec.cachePath).exists()
+            }
+            fileHistory = valid
+            if (valid.size != loaded.size) {
+                saveFiles()
+            }
         }
     }
 
@@ -382,9 +394,17 @@ class SyncHubStore(
 
     fun onRemoteFileStart(msg: ServerMsg.FileStart) {
         synchronized(inboundFiles) {
-            inboundFiles[msg.id] = InboundFile(msg.id, msg.name, msg.size, msg.mime, msg.sha256.lowercase(), msg.chunks)
+            inboundFiles[msg.id] = InboundFile(
+                id = msg.id,
+                name = msg.name,
+                size = msg.size,
+                mime = msg.mime,
+                sha256 = msg.sha256.lowercase(),
+                expectedChunks = msg.chunks,
+                persist = msg.persist,
+            )
         }
-        showStatus("Receiving ${msg.name} from Mac…")
+        showStatus(if (msg.persist) "Saving ${msg.name} from Mac…" else "Syncing ${msg.name} from Mac…")
     }
 
     fun onRemoteFileChunk(msg: ServerMsg.FileChunk) {
@@ -414,36 +434,160 @@ class SyncHubStore(
                 showStatus("Checksum error for ${transfer.name}")
                 return@execute
             }
-            // Deduplicate: if this exact file (by SHA-256 or name+size) is already in history, ack without saving a duplicate.
+
             val existing = fileHistory.firstOrNull {
                 (it.sha256.isNotEmpty() && it.sha256 == actualSha) ||
                     (it.name == transfer.name && it.sizeBytes == data.size.toLong())
             }
-            if (existing != null) {
+
+            if (transfer.persist) {
+                // Explicit save triggered from Mac ("Phone" button): persist to Downloads/SAN & keep in permanent history.
+                if (existing != null && existing.savedToDevice) {
+                    linkProvider()?.sendFileAck(transfer.id, true, null)
+                    if (existing.sha256.isEmpty()) {
+                        main.post {
+                            fileHistory = fileHistory.map { if (it.id == existing.id) it.copy(sha256 = actualSha) else it }
+                            saveFiles()
+                        }
+                    }
+                    showStatus("${transfer.name} already saved ✓")
+                    return@execute
+                }
+                val savedUri = saveReceivedFile(transfer.name, transfer.mime, data)
+                if (savedUri == null) {
+                    linkProvider()?.sendFileAck(transfer.id, false, "could not write file")
+                    showStatus("Could not save ${transfer.name}")
+                    return@execute
+                }
+                existing?.cachePath?.let { path -> runCatching { File(path).delete() } }
                 linkProvider()?.sendFileAck(transfer.id, true, null)
-                if (existing.sha256.isEmpty()) {
-                    main.post {
-                        fileHistory = fileHistory.map { if (it.id == existing.id) it.copy(sha256 = actualSha) else it }
-                        saveFiles()
+                main.post {
+                    val record = SyncedFileRecord(
+                        id = existing?.id ?: transfer.id,
+                        name = transfer.name,
+                        sizeBytes = data.size.toLong(),
+                        fromMac = true,
+                        uriString = savedUri.toString(),
+                        ts = System.currentTimeMillis(),
+                        mime = transfer.mime,
+                        sha256 = actualSha,
+                        savedToDevice = true,
+                        cachePath = null,
+                    )
+                    fileHistory = listOf(record) + fileHistory.filterNot { it.id == record.id }.take(29)
+                    saveFiles()
+                    showStatus("Saved ${transfer.name} to Downloads/SAN ✓")
+                    postIncomingFileNotification(transfer.name, transfer.mime, data, savedUri)
+                    onOngoingRefresh()
+                }
+            } else {
+                // Ephemeral auto-sync from Mac Files & Shelf: store in app cache until saved or removed from Mac Shelf.
+                if (existing != null) {
+                    linkProvider()?.sendFileAck(transfer.id, true, null)
+                    if (existing.sha256.isEmpty()) {
+                        main.post {
+                            fileHistory = fileHistory.map { if (it.id == existing.id) it.copy(sha256 = actualSha) else it }
+                            saveFiles()
+                        }
+                    }
+                    return@execute
+                }
+                val cached = saveEphemeralCacheFile(transfer.id, transfer.name, data)
+                if (cached == null) {
+                    linkProvider()?.sendFileAck(transfer.id, false, "could not cache shelf file")
+                    showStatus("Could not sync ${transfer.name}")
+                    return@execute
+                }
+                val (cacheFile, cacheUri) = cached
+                linkProvider()?.sendFileAck(transfer.id, true, null)
+                main.post {
+                    val record = SyncedFileRecord(
+                        id = transfer.id,
+                        name = transfer.name,
+                        sizeBytes = data.size.toLong(),
+                        fromMac = true,
+                        uriString = cacheUri.toString(),
+                        ts = System.currentTimeMillis(),
+                        mime = transfer.mime,
+                        sha256 = actualSha,
+                        savedToDevice = false,
+                        cachePath = cacheFile.absolutePath,
+                    )
+                    fileHistory = listOf(record) + fileHistory.take(29)
+                    saveFiles()
+                    showStatus("Synced ${transfer.name} from Mac Shelf")
+                    onOngoingRefresh()
+                }
+            }
+        }
+    }
+
+    fun saveShelfFileToDevice(record: SyncedFileRecord) {
+        if (record.savedToDevice) return
+        io.execute {
+            val bytes = runCatching {
+                val cachedFile = record.cachePath?.let { File(it) }
+                if (cachedFile != null && cachedFile.exists()) {
+                    cachedFile.readBytes()
+                } else {
+                    record.uriString?.let { uriStr ->
+                        context.contentResolver.openInputStream(Uri.parse(uriStr))?.use { it.readBytes() }
                     }
                 }
+            }.getOrNull()
+
+            if (bytes == null) {
+                showStatus("File no longer available in cache")
                 return@execute
             }
-            val savedUri = saveReceivedFile(transfer.name, transfer.mime, data)
+
+            val savedUri = saveReceivedFile(record.name, record.mime, bytes)
             if (savedUri == null) {
-                linkProvider()?.sendFileAck(transfer.id, false, "could not write file")
-                showStatus("Could not save ${transfer.name}")
+                showStatus("Could not save ${record.name}")
                 return@execute
             }
-            linkProvider()?.sendFileAck(transfer.id, true, null)
+            record.cachePath?.let { path -> runCatching { File(path).delete() } }
+
             main.post {
-                fileHistory = listOf(
-                    SyncedFileRecord(transfer.id, transfer.name, data.size.toLong(), true, savedUri.toString(), System.currentTimeMillis(), transfer.mime, actualSha),
-                ) + fileHistory.take(29)
+                fileHistory = fileHistory.map {
+                    if (it.id == record.id) {
+                        it.copy(
+                            savedToDevice = true,
+                            uriString = savedUri.toString(),
+                            cachePath = null,
+                        )
+                    } else {
+                        it
+                    }
+                }
                 saveFiles()
-                showStatus("Saved ${transfer.name} to Downloads/SAN ✓")
-                postIncomingFileNotification(transfer.name, transfer.mime, data, savedUri)
+                showStatus("Saved ${record.name} to Downloads/SAN ✓")
                 onOngoingRefresh()
+            }
+        }
+    }
+
+    fun onRemoteFileRemove(msg: ServerMsg.FileRemove) {
+        main.post {
+            val targetSha = msg.sha256.lowercase()
+            val (removed, kept) = fileHistory.partition { rec ->
+                if (rec.savedToDevice) {
+                    false
+                } else if (msg.clearAll) {
+                    true
+                } else {
+                    (targetSha.isNotEmpty() && rec.sha256.lowercase() == targetSha) ||
+                        (msg.name.isNotEmpty() && rec.name == msg.name)
+                }
+            }
+            if (removed.isEmpty()) return@post
+            fileHistory = kept
+            saveFiles()
+            onOngoingRefresh()
+            io.execute {
+                for (rec in removed) {
+                    rec.cachePath?.let { path -> runCatching { File(path).delete() } }
+                }
             }
         }
     }
@@ -452,6 +596,18 @@ class SyncHubStore(
         if (!msg.ok && !msg.error.isNullOrBlank()) {
             showStatus("Mac rejected file: ${msg.error}")
         }
+    }
+
+    private fun saveEphemeralCacheFile(id: String, name: String, data: ByteArray): Pair<File, Uri>? {
+        return runCatching {
+            val dir = File(context.cacheDir, "san_shelf")
+            dir.mkdirs()
+            val safeName = name.replace(Regex("[/\\\\:*?\"<>|]"), "_").ifBlank { "file" }
+            val target = File(dir, "${id}_$safeName")
+            FileOutputStream(target).use { it.write(data) }
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", target)
+            target to uri
+        }.getOrNull()
     }
 
     private fun saveReceivedFile(name: String, mime: String, data: ByteArray): Uri? {
@@ -758,7 +914,9 @@ class SyncHubStore(
                         .put("uri", f.uriString ?: "")
                         .put("ts", f.ts)
                         .put("mime", f.mime)
-                        .put("sha256", f.sha256),
+                        .put("sha256", f.sha256)
+                        .put("savedToDevice", f.savedToDevice)
+                        .put("cachePath", f.cachePath ?: ""),
                 )
             }
             return arr.toString()
@@ -781,6 +939,8 @@ class SyncHubStore(
                     ts = o.optLong("ts", 0L),
                     mime = o.optString("mime", "*/*").ifBlank { "*/*" },
                     sha256 = o.optString("sha256", ""),
+                    savedToDevice = o.optBoolean("savedToDevice", true),
+                    cachePath = o.optString("cachePath", "").ifBlank { null },
                 )
             }
         }

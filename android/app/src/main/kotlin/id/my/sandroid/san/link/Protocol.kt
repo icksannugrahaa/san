@@ -195,10 +195,11 @@ sealed interface ServerMsg {
     data class ClipPin(val id: String, val text: String, val pinned: Boolean) : ServerMsg
     data class ClipRemove(val id: String, val text: String) : ServerMsg
     // Cross-device Files & Shelf (cap `files`)
-    data class FileStart(val id: String, val name: String, val size: Int, val mime: String, val sha256: String, val chunks: Int) : ServerMsg
+    data class FileStart(val id: String, val name: String, val size: Int, val mime: String, val sha256: String, val chunks: Int, val persist: Boolean = true) : ServerMsg
     data class FileChunk(val id: String, val seq: Int, val data: String) : ServerMsg
     data class FileEnd(val id: String) : ServerMsg
     data class FileAck(val id: String, val ok: Boolean, val error: String?) : ServerMsg
+    data class FileRemove(val sha256: String, val name: String, val clearAll: Boolean = false) : ServerMsg
     // Cross-device Notifications (cap `notifications`)
     data class PhoneNotifDismiss(val id: String) : ServerMsg
     data class PhoneNotifReply(val id: String, val text: String) : ServerMsg
@@ -353,7 +354,7 @@ object Wire {
                     val size = o.optInt("size", -1)
                     val chunks = o.optInt("chunks", -1)
                     if (id.isNotEmpty() && name.isNotEmpty() && size in 0..Protocol.MAX_TRANSFER_BYTES && chunks in 0..1024) {
-                        ServerMsg.FileStart(id, name, size, o.optString("mime", "application/octet-stream"), o.optString("sha256", ""), chunks)
+                        ServerMsg.FileStart(id, name, size, o.optString("mime", "application/octet-stream"), o.optString("sha256", ""), chunks, o.optBoolean("persist", true))
                     } else null
                 }
                 "fileChunk" -> {
@@ -365,6 +366,12 @@ object Wire {
                 "fileEnd" -> o.optString("id", "").takeIf { it.isNotEmpty() }?.let { ServerMsg.FileEnd(it) }
                 "fileAck" -> o.optString("id", "").takeIf { it.isNotEmpty() }?.let {
                     ServerMsg.FileAck(it, o.optBoolean("ok", false), o.optString("error", "").ifBlank { null })
+                }
+                "fileRemove" -> {
+                    val clearAll = o.optBoolean("clearAll", false)
+                    val sha = o.optString("sha256", "").lowercase()
+                    val name = fileNameOf(o.optString("name", "")) ?: ""
+                    if (clearAll || sha.isNotEmpty() || name.isNotEmpty()) ServerMsg.FileRemove(sha, name, clearAll) else null
                 }
                 "phoneNotifDismiss" -> o.optString("id", "").takeIf { it.isNotEmpty() }?.let { ServerMsg.PhoneNotifDismiss(it) }
                 "phoneNotifReply" -> {

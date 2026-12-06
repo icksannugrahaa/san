@@ -936,6 +936,7 @@ class AppModel(private val context: Context) : LinkListener {
     override fun onFileChunk(msg: id.my.sandroid.san.link.ServerMsg.FileChunk) = syncHub.onRemoteFileChunk(msg)
     override fun onFileEnd(msg: id.my.sandroid.san.link.ServerMsg.FileEnd) = syncHub.onRemoteFileEnd(msg)
     override fun onFileAck(msg: id.my.sandroid.san.link.ServerMsg.FileAck) = syncHub.onRemoteFileAck(msg)
+    override fun onFileRemove(msg: id.my.sandroid.san.link.ServerMsg.FileRemove) = syncHub.onRemoteFileRemove(msg)
     override fun onPhoneNotifDismiss(id: String) = syncHub.onRemotePhoneNotifDismiss(id)
     override fun onPhoneNotifReply(id: String, text: String) = syncHub.onRemotePhoneNotifReply(id, text)
     override fun onMacNotif(msg: id.my.sandroid.san.link.ServerMsg.MacNotif) = syncHub.onRemoteMacNotif(msg)

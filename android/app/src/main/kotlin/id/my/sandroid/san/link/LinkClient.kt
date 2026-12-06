@@ -67,6 +67,7 @@ interface LinkListener {
     fun onFileChunk(msg: ServerMsg.FileChunk) {}
     fun onFileEnd(msg: ServerMsg.FileEnd) {}
     fun onFileAck(msg: ServerMsg.FileAck) {}
+    fun onFileRemove(msg: ServerMsg.FileRemove) {}
     fun onPhoneNotifDismiss(id: String) {}
     fun onPhoneNotifReply(id: String, text: String) {}
     fun onMacNotif(msg: ServerMsg.MacNotif) {}
@@ -455,6 +456,7 @@ class LinkClient(
                 is ServerMsg.FileChunk -> if (filesOffered && Protocol.CAP_FILES in caps) listener.onFileChunk(msg)
                 is ServerMsg.FileEnd -> if (filesOffered && Protocol.CAP_FILES in caps) listener.onFileEnd(msg)
                 is ServerMsg.FileAck -> if (filesOffered && Protocol.CAP_FILES in caps) listener.onFileAck(msg)
+                is ServerMsg.FileRemove -> if (filesOffered && Protocol.CAP_FILES in caps) listener.onFileRemove(msg)
                 is ServerMsg.PhoneNotifDismiss -> if (notificationsOffered && Protocol.CAP_NOTIFICATIONS in caps) listener.onPhoneNotifDismiss(msg.id)
                 is ServerMsg.PhoneNotifReply -> if (notificationsOffered && Protocol.CAP_NOTIFICATIONS in caps) listener.onPhoneNotifReply(msg.id, msg.text)
                 is ServerMsg.MacNotif -> if (notificationsOffered && Protocol.CAP_NOTIFICATIONS in caps) listener.onMacNotif(msg)

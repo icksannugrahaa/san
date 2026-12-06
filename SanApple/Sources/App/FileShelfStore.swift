@@ -159,15 +159,24 @@ final class FileShelfStore: ObservableObject {
     }
 
     func remove(_ item: FileShelfItem) {
+        #if !APPSTORE
+        let sha = (try? Data(contentsOf: item.url)).map { AndroidLinkProtocol.sha256Hex($0) }
+        #endif
         items.removeAll { $0.id == item.id }
         removeManagedFileIfOwned(item.url)
         save()
+        #if !APPSTORE
+        PhoneBridgeStore.shared.notifyFileRemoved(sha256: sha, name: item.name)
+        #endif
     }
 
     func clearAll() {
         for item in items { removeManagedFileIfOwned(item.url) }
         items.removeAll()
         save()
+        #if !APPSTORE
+        PhoneBridgeStore.shared.notifyFilesCleared()
+        #endif
     }
 
     #if !APPSTORE
@@ -533,7 +542,7 @@ struct FileShelfUploadView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 5))
                 }
                 .buttonStyle(.plain)
-                .help("Send to \(phone.primaryDeviceName) over encrypted LAN")
+                .help("Save to \(phone.primaryDeviceName) Downloads/SAN")
             }
             #endif
 

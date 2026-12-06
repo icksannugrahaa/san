@@ -243,7 +243,7 @@ private fun FilesTabContent(model: AppModel, onPickFiles: () -> Unit) {
             Panel {
                 Column(Modifier.padding(Spacing.INSIDE.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Share files or images to Mac Files & Shelf (or use Android Share → SAN from any app). Files sent from Mac are saved to Downloads/SAN.",
+                        "Files dragged to Mac Files & Shelf appear here live. Tap Save (or Phone on Mac) to keep them permanently in Downloads/SAN; unsaved shelf files clear automatically when removed from Mac.",
                         style = TypeScale.SECONDARY.style(t.textDim.c()),
                     )
                     PillButton("Pick & Send Files to Mac", onPickFiles, Modifier.fillMaxWidth(), PillKind.PRIMARY)
@@ -255,7 +255,7 @@ private fun FilesTabContent(model: AppModel, onPickFiles: () -> Unit) {
             item {
                 Panel {
                     Text(
-                        "No transferred files in this session yet.",
+                        "No transferred files yet.",
                         Modifier.padding(Spacing.INSIDE.dp),
                         style = TypeScale.SECONDARY.style(t.textDim.c()),
                     )
@@ -263,42 +263,76 @@ private fun FilesTabContent(model: AppModel, onPickFiles: () -> Unit) {
             }
         } else {
             items(hub.fileHistory, key = { it.id }) { item ->
+                val subtitle = when {
+                    item.fromMac && !item.savedToDevice -> "On Mac Shelf · ${formatBytes(item.sizeBytes)}"
+                    item.fromMac && item.savedToDevice -> "Saved · ${formatBytes(item.sizeBytes)}"
+                    else -> "Sent to Mac · ${formatBytes(item.sizeBytes)}"
+                }
                 Panel {
-                    Row(
+                    Column(
                         Modifier.fillMaxWidth().padding(Spacing.INSIDE.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(item.name, style = TypeScale.BODY.style(t.text.c()), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            item.name,
+                            style = TypeScale.BODY.style(t.text.c()),
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Text(
-                                "${if (item.fromMac) "From Mac" else "Sent to Mac"} · ${formatBytes(item.sizeBytes)}",
-                                style = TypeScale.SECONDARY.style(t.textDim.c()),
+                                subtitle,
+                                Modifier.weight(1f),
+                                style = TypeScale.SECONDARY.style(if (item.fromMac && !item.savedToDevice) t.online.c() else t.textDim.c()),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
-                        }
-                        if (item.uriString != null) {
-                            TextButton(onClick = {
-                                runCatching {
-                                    val uri = Uri.parse(item.uriString)
-                                    val i = Intent(Intent.ACTION_VIEW).apply {
-                                        setDataAndType(uri, item.mime.ifBlank { "*/*" })
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            if (item.uriString != null) {
+                                TextButton(
+                                    onClick = {
+                                        runCatching {
+                                            val uri = Uri.parse(item.uriString)
+                                            val i = Intent(Intent.ACTION_VIEW).apply {
+                                                setDataAndType(uri, item.mime.ifBlank { "*/*" })
+                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            }
+                                            context.startActivity(i)
+                                        }
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                ) { Text("Open") }
+                                if (!item.savedToDevice) {
+                                    TextButton(
+                                        onClick = { hub.saveShelfFileToDevice(item) },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                    ) {
+                                        Text(
+                                            "Save",
+                                            color = t.online.c(),
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
                                     }
-                                    context.startActivity(i)
                                 }
-                            }) { Text("Open") }
-                            TextButton(onClick = {
-                                runCatching {
-                                    val uri = Uri.parse(item.uriString)
-                                    val share = Intent(Intent.ACTION_SEND).apply {
-                                        type = item.mime.ifBlank { "*/*" }
-                                        putExtra(Intent.EXTRA_STREAM, uri)
-                                        clipData = android.content.ClipData.newRawUri(item.name, uri)
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    }
-                                    context.startActivity(Intent.createChooser(share, "Share ${item.name}"))
-                                }
-                            }) { Text("Share") }
+                                TextButton(
+                                    onClick = {
+                                        runCatching {
+                                            val uri = Uri.parse(item.uriString)
+                                            val share = Intent(Intent.ACTION_SEND).apply {
+                                                type = item.mime.ifBlank { "*/*" }
+                                                putExtra(Intent.EXTRA_STREAM, uri)
+                                                clipData = android.content.ClipData.newRawUri(item.name, uri)
+                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            }
+                                            context.startActivity(Intent.createChooser(share, "Share ${item.name}"))
+                                        }
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                ) { Text("Share") }
+                            }
                         }
                     }
                 }
