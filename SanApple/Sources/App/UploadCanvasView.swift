@@ -304,14 +304,46 @@ struct UploadCanvasView: View {
 
         let (bp, rx, ry) = usBodyPath(m: m, R: R)
 
-        // ── Body gradient ──────────────────────────────────────────
+        // ── Dual Sandroid antennae (fade as droid morphs to upload box) ──
+        let antVis = max(0, 1 - mc * 1.6)
+        if antVis > 0.02 {
+            for sd in [-1.0, 1.0] {
+                var stem = Path()
+                stem.move(to: CGPoint(x: sd * rx * 0.40, y: -ry * 0.78))
+                stem.addLine(to: CGPoint(x: sd * rx * 0.60, y: -ry * 1.24))
+                c.stroke(stem, with: .color(Color(hex: "#152E27").opacity(antVis)),
+                         style: StrokeStyle(lineWidth: max(1.4, R * 0.10), lineCap: .round))
+                let tr = max(1.5, R * 0.11)
+                var orb = Path()
+                orb.addEllipse(in: CGRect(x: sd * rx * 0.60 - tr, y: -ry * 1.24 - tr, width: tr * 2, height: tr * 2))
+                c.fill(orb, with: .color(Color(hex: "#BDFFD6").opacity(antVis)))
+            }
+        }
+
+        // ── Body gradient (Sandroid emerald-mint droid) ────────────
         let bodyGrad = Gradient(stops:[
-            .init(color: Color(hex:"#EDEDEF"), location:0),
-            .init(color: Color(hex:"#C4C5CA"), location:1)
+            .init(color: Color(hex:"#49C08A"), location:0),
+            .init(color: Color(hex:"#2D8F63"), location:1)
         ])
         c.fill(bp, with: .linearGradient(bodyGrad,
             startPoint:  CGPoint(x:  rx*0.7, y: -ry*0.9),
             endPoint:    CGPoint(x: -rx*0.8, y:  ry*0.9)))
+        c.stroke(bp, with: .color(Color(hex: "#152E27").opacity(0.75)),
+                 style: StrokeStyle(lineWidth: max(1.0, R * 0.055)))
+
+        // ── Dark glass face visor ──────────────────────────────────
+        if antVis > 0.02 {
+            var vCtx = c
+            vCtx.clip(to: bp)
+            let vw = rx * 1.54, vh = ry * 0.98
+            let vx = -vw * 0.5 + f.lookX * R * 0.18
+            let vy = -vh * 0.5 + R * 0.02 + f.lookY * R * 0.10
+            let vr = min(vw, vh) * 0.44
+            let vp = roundedRect(CGRect(x: vx, y: vy, width: vw, height: vh), r: vr)
+            vCtx.fill(vp, with: .color(Color(hex: "#061D1A").opacity(0.95 * antVis)))
+            vCtx.stroke(vp, with: .color(Color(hex: "#B9E2CE").opacity(0.45 * antVis)),
+                        style: StrokeStyle(lineWidth: max(0.8, R * 0.04)))
+        }
 
         // ── Edge shadow ────────────────────────────────────────────
         let shadowGrad = Gradient(stops:[
@@ -381,7 +413,7 @@ struct UploadCanvasView: View {
     // MARK: - Eye shapes
 
     private func drawEyeShape(ctx: inout GraphicsContext, shape: USEyeShape, w: CGFloat, h: CGFloat) {
-        let ink = Color(red:0.055,green:0.059,blue:0.071)
+        let ink = Color(hex: "#BDFFD6")
         switch shape {
         case .pill:
             var p = Path()

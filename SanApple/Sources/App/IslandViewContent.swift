@@ -4893,23 +4893,30 @@ private func drawOutfitIcon(context: GraphicsContext, size: CGSize, outfit: Outf
                                    cx: cx, cy: iconCY, tilt: 0, sx: 1, sy: 1,
                                    roll: 0, morph: 0, isMini: false)
         }
-        // Body
+        // Body (Sandroid emerald droid)
         var ctx = context
         ctx.translateBy(x: cx, y: iconCY)
+        for sd: CGFloat in [-1, 1] {
+            var ant = Path()
+            ant.move(to: CGPoint(x: sd * rx * 0.40, y: -ry * 0.78))
+            ant.addLine(to: CGPoint(x: sd * rx * 0.60, y: -ry * 1.24))
+            ctx.stroke(ant, with: .color(Color(hex: "#152E27")), style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
+            var orb = Path()
+            orb.addEllipse(in: CGRect(x: sd * rx * 0.60 - 1.3, y: -ry * 1.24 - 1.3, width: 2.6, height: 2.6))
+            ctx.fill(orb, with: .color(Color(hex: "#BDFFD6")))
+        }
         ctx.fill(bodyPath, with: .linearGradient(
-            Gradient(colors: [Color(red: 0.929, green: 0.929, blue: 0.937),
-                              Color(red: 0.769, green: 0.773, blue: 0.792)]),
+            Gradient(colors: [Color(hex: "#49C08A"), Color(hex: "#2D8F63")]),
             startPoint: CGPoint(x: rx*0.7, y: -ry*0.85),
             endPoint:   CGPoint(x: -rx*0.8, y: ry*0.9)
         ))
-        ctx.fill(bodyPath, with: .radialGradient(
-            Gradient(stops: [.init(color: .clear, location: 0.6),
-                             .init(color: Color.black.opacity(0.2), location: 1)]),
-            center: .zero, startRadius: iconR*0.15, endRadius: iconR*1.25
-        ))
-        // Eyes
+        // Dark visor + neon-mint LED eyes
         var eyeCtx = ctx; eyeCtx.clip(to: bodyPath)
-        let ink = Color(red: 0.102, green: 0.082, blue: 0.071)
+        var visor = Path()
+        visor.addRoundedRect(in: CGRect(x: -rx * 0.76, y: -ry * 0.48, width: rx * 1.52, height: ry * 0.96),
+                             cornerSize: CGSize(width: ry * 0.42, height: ry * 0.42))
+        eyeCtx.fill(visor, with: .color(Color(hex: "#061D1A")))
+        let ink = Color(hex: "#BDFFD6")
         for f in mEyeFrames(mH) {
             guard f.visible else { continue }
             var ec = eyeCtx; ec.translateBy(x: f.x, y: f.y); ec.scaleBy(x: f.fx, y: f.fy)
@@ -4962,38 +4969,35 @@ private func drawOutfitIcon(context: GraphicsContext, size: CGSize, outfit: Outf
                                cx: cx, cy: iconCY, tilt: 0, sx: 1, sy: 1,
                                roll: 0, morph: 0, isMini: false)
 
-        // Draw body
+        // Draw body (Sandroid emerald droid)
         var ctx = context
         ctx.translateBy(x: cx, y: iconCY)
         let pumpkin = outfit == .pumpkin
-        let top = pumpkin ? Color(hex: "#FFA94D") : Color(red: 0.929, green: 0.929, blue: 0.937)
-        let bot = pumpkin ? Color(hex: "#E8590C") : Color(red: 0.769, green: 0.773, blue: 0.792)
+        for sd: CGFloat in [-1, 1] {
+            var ant = Path()
+            ant.move(to: CGPoint(x: sd * rx * 0.40, y: -ry * 0.78))
+            ant.addLine(to: CGPoint(x: sd * rx * 0.60, y: -ry * 1.24))
+            ctx.stroke(ant, with: .color(Color(hex: "#152E27")), style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
+            var orb = Path()
+            orb.addEllipse(in: CGRect(x: sd * rx * 0.60 - 1.3, y: -ry * 1.24 - 1.3, width: 2.6, height: 2.6))
+            ctx.fill(orb, with: .color(Color(hex: "#BDFFD6")))
+        }
+        let top = pumpkin ? Color(hex: "#FFA94D") : Color(hex: "#49C08A")
+        let bot = pumpkin ? Color(hex: "#E8590C") : Color(hex: "#2D8F63")
         ctx.fill(bodyPath, with: .linearGradient(
             Gradient(colors: [top, bot]),
             startPoint: CGPoint(x: rx * 0.7, y: -ry * 0.85),
             endPoint:   CGPoint(x: -rx * 0.8, y: ry * 0.9)
         ))
-        ctx.fill(bodyPath, with: .radialGradient(
-            Gradient(stops: [
-                .init(color: .clear, location: 0),
-                .init(color: .clear, location: 0.6),
-                .init(color: Color.black.opacity(0.2), location: 1)
-            ]),
-            center: .zero, startRadius: iconR * 0.15, endRadius: iconR * 1.25
-        ))
-        ctx.fill(bodyPath, with: .radialGradient(
-            Gradient(stops: [
-                .init(color: Color.white.opacity(0.55), location: 0),
-                .init(color: .clear, location: 1)
-            ]),
-            center: CGPoint(x: rx * 0.34, y: -ry * 0.46),
-            startRadius: 0, endRadius: iconR * 0.42
-        ))
 
-        // Draw eyes
+        // Draw visor + neon-mint LED eyes
         var eyeCtx = ctx
         eyeCtx.clip(to: bodyPath)
-        let ink = Color(red: 0.102, green: 0.082, blue: 0.071)
+        var visor = Path()
+        visor.addRoundedRect(in: CGRect(x: -rx * 0.76, y: -ry * 0.48, width: rx * 1.52, height: ry * 0.96),
+                             cornerSize: CGSize(width: ry * 0.42, height: ry * 0.42))
+        eyeCtx.fill(visor, with: .color(Color(hex: "#061D1A")))
+        let ink = Color(hex: "#BDFFD6")
         for f in mEyeFrames(mH) {
             guard f.visible else { continue }
             var ec = eyeCtx

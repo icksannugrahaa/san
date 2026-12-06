@@ -1,39 +1,67 @@
 import Foundation
 import Security
 
-// MARK: - Keychain helpers
+// MARK: - Keychain helpers (single-item JSON vault — at most 1 macOS Keychain prompt total)
 
 enum Keychain {
     static let service = "id.my.sandroid.san"
+    static let bundleAccount = "san.secrets.bundle.v1"
 
-    static func save(key: String, value: String) {
+    private final class VaultState: @unchecked Sendable {
+        let lock = NSLock()
+        var loaded = false
+        var entries: [String: String] = [:]
+    }
+    private static let state = VaultState()
+
+    /// Loads the single Keychain JSON vault once into memory.
+    private static func ensureLoadedLocked() {
+        guard !state.loaded else { return }
+        state.loaded = true
+        if let raw = loadRawItem(account: bundleAccount),
+           let data = raw.data(using: .utf8),
+           let dict = try? JSONDecoder().decode([String: String].self, from: data) {
+            state.entries = dict
+        }
+    }
+
+    private static func persistLocked() {
+        guard let data = try? JSONEncoder().encode(state.entries),
+              let raw = String(data: data, encoding: .utf8) else { return }
+        saveRawItem(account: bundleAccount, value: raw)
+    }
+
+    private static func saveRawItem(account: String, value: String) {
         guard let data = value.data(using: .utf8) else { return }
-        // Delete existing item first (update pattern)
         let lookup: [String: Any] = [
             kSecClass as String:       kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: key,
+            kSecAttrAccount as String: account,
         ]
-        SecItemDelete(lookup as CFDictionary)
-        // Add with strictest access control:
-        // WhenUnlockedThisDeviceOnly = accessible only while Mac is unlocked,
-        // never synced to iCloud, never migrated to another device.
-        let item: [String: Any] = [
-            kSecClass as String:            kSecClassGenericPassword,
-            kSecAttrService as String:      service,
-            kSecAttrAccount as String:      key,
-            kSecValueData as String:        data,
-            kSecAttrAccessible as String:   kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
-            kSecAttrSynchronizable as String: kCFBooleanFalse!,
+        // Update in place first to preserve existing Keychain ACL ("Always Allow");
+        // only fall back to SecItemAdd when the item does not yet exist.
+        let update: [String: Any] = [
+            kSecValueData as String: data,
         ]
-        SecItemAdd(item as CFDictionary, nil)
+        let status = SecItemUpdate(lookup as CFDictionary, update as CFDictionary)
+        if status == errSecItemNotFound {
+            let item: [String: Any] = [
+                kSecClass as String:              kSecClassGenericPassword,
+                kSecAttrService as String:        service,
+                kSecAttrAccount as String:        account,
+                kSecValueData as String:          data,
+                kSecAttrAccessible as String:     kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
+                kSecAttrSynchronizable as String: kCFBooleanFalse!,
+            ]
+            SecItemAdd(item as CFDictionary, nil)
+        }
     }
 
-    static func load(key: String) -> String? {
+    private static func loadRawItem(account: String) -> String? {
         let query: [String: Any] = [
             kSecClass as String:       kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: key,
+            kSecAttrAccount as String: account,
             kSecReturnData as String:  true,
             kSecMatchLimit as String:  kSecMatchLimitOne,
         ]
@@ -43,57 +71,47 @@ enum Keychain {
         return String(data: data, encoding: .utf8)
     }
 
+    static func save(key: String, value: String) {
+        state.lock.withLock {
+            ensureLoadedLocked()
+            state.entries[key] = value
+            persistLocked()
+        }
+    }
+
+    static func load(key: String) -> String? {
+        state.lock.withLock {
+            ensureLoadedLocked()
+            return state.entries[key]
+        }
+    }
+
     static func delete(key: String) {
-        let query: [String: Any] = [
-            kSecClass as String:       kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: key,
-        ]
-        SecItemDelete(query as CFDictionary)
+        state.lock.withLock {
+            ensureLoadedLocked()
+            guard state.entries.removeValue(forKey: key) != nil else { return }
+            persistLocked()
+        }
+    }
+
+    static func loadAll() -> [String: String] {
+        state.lock.withLock {
+            ensureLoadedLocked()
+            return state.entries
+        }
     }
 }
 
-// MARK: - Keychain cache (reads each key ONCE at launch; all subsequent access via dict)
+// MARK: - Keychain cache (single Keychain read at launch; all subsequent access via dict)
 
 final class KeychainStore: @unchecked Sendable {
     static let shared = KeychainStore()
     private var cache: [String: String] = [:]
     private let lock = NSLock()
 
-    private static let allKeys = [
-        "anthropic-api-key",
-        "anthropic-custom-token",
-        "google-api-key",
-        "openai-api-key",
-        "deepseek-api-key",
-        "qwen-api-key",
-        "moonshot-api-key",
-        "openai-compatible-key",
-        "resend-api-key", "resend-from",
-        "n8n-url", "n8n-api-key",
-        "vercel-token",
-        "github-token",
-        "stripe-api-key",
-        "calcom-api-key",
-        "notion-api-key",
-        "elevenlabs-api-key",
-        // WhatsApp (local gateway): its address, credentials and the webhook's signing secret
-        "whatsapp-url", "whatsapp-api-key", "whatsapp-webhook-secret",
-        // Telegram: the bot that carries the SanBots' messages (SanBots → Telegram)
-        "telegram-bot-token",
-        // Portfolio exchange credentials
-        "portfolio-binance-key",  "portfolio-binance-secret",
-        "portfolio-okx-key",      "portfolio-okx-secret",      "portfolio-okx-passphrase",
-        "portfolio-bybit-key",    "portfolio-bybit-secret",
-        "portfolio-kraken-key",   "portfolio-kraken-secret",
-        "portfolio-coinbase-key", "portfolio-coinbase-secret",  "portfolio-coinbase-passphrase",
-    ]
-
     private init() {
-        // Called once, on main thread (AppDelegate triggers shared at launch).
-        for key in Self.allKeys {
-            if let v = Keychain.load(key: key) { cache[key] = v }
-        }
+        // Single Keychain lookup for the entire app via Keychain.bundleAccount.
+        cache = Keychain.loadAll()
     }
 
     /// Thread-safe read — never touches the Keychain.
@@ -101,13 +119,13 @@ final class KeychainStore: @unchecked Sendable {
         lock.withLock { cache[key] }
     }
 
-    /// Updates cache + persists to Keychain.
+    /// Updates cache + persists to the single Keychain bundle.
     func set(_ key: String, value: String) {
         lock.withLock { cache[key] = value }
         Keychain.save(key: key, value: value)
     }
 
-    /// Removes from cache + Keychain only if the key was previously set.
+    /// Removes from cache + Keychain bundle only if the key was previously set.
     func remove(_ key: String) {
         let had = lock.withLock { () -> Bool in
             let exists = cache[key] != nil

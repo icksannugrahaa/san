@@ -7,8 +7,8 @@ struct SandroidStill: View {
     var state: BotState = .idle
     /// Overrides the state's eyes (e.g. .closed for a sleeping agent).
     var eye: EyeShape? = nil
-    /// Body color; white by default, like the mockups.
-    var bodyHex: String = "#FFFFFF"
+    /// Body color; Sandroid emerald by default.
+    var bodyHex: String = "#49C08A"
     var showBadge: Bool = true
     /// Where he looks and how his eyes are, for a still that isn't always the same.
     var pose: SandroidPose = .neutral

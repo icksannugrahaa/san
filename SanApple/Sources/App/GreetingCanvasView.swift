@@ -341,9 +341,10 @@ private func sandroidPath(hw: CGFloat, hh: CGFloat) -> CGPath {
 
 private func whiteFill(_ ctx: CGContext, _ path: CGPath,
                        x0: CGFloat, y0: CGFloat, x1: CGFloat, y1: CGFloat) {
+    // Sandroid signature emerald-mint droid gradient (from bot-sandroid)
     let cs = CGColorSpaceCreateDeviceRGB()
-    let c0 = CGColor(red: 251/255, green: 251/255, blue: 252/255, alpha: 1)
-    let c1 = CGColor(red: 231/255, green: 233/255, blue: 236/255, alpha: 1)
+    let c0 = CGColor(red: 0.286, green: 0.753, blue: 0.541, alpha: 1) // #49C08A
+    let c1 = CGColor(red: 0.176, green: 0.561, blue: 0.388, alpha: 1) // #2D8F63
     guard let g = CGGradient(colorsSpace: cs, colors: [c0,c1] as CFArray, locations: [0,1]) else { return }
     ctx.saveGState()
     ctx.addPath(path); ctx.clip()
@@ -407,12 +408,12 @@ private func drawHandR(_ ctx: CGContext, hw: CGFloat, hh: CGFloat, p: GreetPose)
 private func drawSandroid(_ ctx: CGContext, p: GreetPose) {
     let hh = CGFloat(p.hb/2), hw = hh*GASP; guard hh > 0.4 else { return }
 
-    // Halo (golden → blue)
+    // Halo (emerald mint → sky blue)
     if p.halo > 0 {
         let bl = CGFloat(p.haloBlue)
-        let cr = gLerpF(232/255, 59/255, bl)
-        let cg = gLerpF(195/255, 158/255, bl)
-        let cb = gLerpF(154/255, 255/255, bl)
+        let cr = gLerpF(73/255, 59/255, bl)
+        let cg = gLerpF(192/255, 158/255, bl)
+        let cb = gLerpF(138/255, 255/255, bl)
         let cs = CGColorSpaceCreateDeviceRGB()
         let px = CGFloat(p.x), py = CGFloat(p.y)
         let R1 = hw * 2.6
@@ -447,13 +448,46 @@ private func drawSandroid(_ ctx: CGContext, p: GreetPose) {
     drawHandL(ctx, hw: hw, hh: hh, p: p)
     drawHandR(ctx, hw: hw, hh: hh, p: p)
 
+    // Sandroid dual antennae with glowing LED tips + graphite side ear-pods
+    let stemW = max(1.2, hh * 0.11)
+    let tipR = max(1.5, hh * 0.13)
+    for sd: CGFloat in [-1, 1] {
+        let bx = sd * hw * 0.40
+        let by = -hh * 0.78
+        let tx = sd * hw * 0.62
+        let ty = -hh * 1.28
+        ctx.setStrokeColor(gHex("#152E27"))
+        ctx.setLineWidth(stemW); ctx.setLineCap(.round)
+        ctx.beginPath()
+        ctx.move(to: CGPoint(x: bx, y: by))
+        ctx.addLine(to: CGPoint(x: tx, y: ty))
+        ctx.strokePath()
+        ctx.setFillColor(gHex("#BDFFD6", alpha: 0.30))
+        ctx.addEllipse(in: CGRect(x: tx - tipR * 1.6, y: ty - tipR * 1.6, width: tipR * 3.2, height: tipR * 3.2))
+        ctx.fillPath()
+        ctx.setFillColor(gHex("#BDFFD6"))
+        ctx.addEllipse(in: CGRect(x: tx - tipR, y: ty - tipR, width: tipR * 2, height: tipR * 2))
+        ctx.fillPath()
+    }
+    let podW = hh * 0.18
+    let podH = hh * 0.56
+    ctx.setFillColor(gHex("#152E27", alpha: 0.92))
+    for sd: CGFloat in [-1, 1] {
+        gRR(ctx, sd * hw * 0.96 - podW * 0.5, -podH * 0.5, podW, podH, podW * 0.45)
+        ctx.fillPath()
+    }
+
     let mpath = sandroidPath(hw: hw, hh: hh)
     whiteFill(ctx, mpath, x0: hw*0.6, y0: -hh, x1: -hw*0.6, y1: hh)
+    ctx.addPath(mpath)
+    ctx.setStrokeColor(gHex("#152E27", alpha: 0.75))
+    ctx.setLineWidth(max(1.0, hh * 0.06))
+    ctx.strokePath()
 
     if p.tint > 0 {
         let cs = CGColorSpaceCreateDeviceRGB()
-        let c0 = CGColor(red: 127/255, green: 180/255, blue: 234/255, alpha: CGFloat(p.tint))
-        let c1 = CGColor(red: 127/255, green: 180/255, blue: 234/255, alpha: 0)
+        let c0 = CGColor(red: 59/255, green: 158/255, blue: 255/255, alpha: CGFloat(p.tint * 0.42))
+        let c1 = CGColor(red: 59/255, green: 158/255, blue: 255/255, alpha: 0)
         if let g = CGGradient(colorsSpace: cs, colors: [c0,c1] as CFArray, locations: [0,1]) {
             ctx.saveGState()
             ctx.addPath(mpath); ctx.clip()
@@ -463,14 +497,35 @@ private func drawSandroid(_ ctx: CGContext, p: GreetPose) {
         }
     }
 
+    // Dark glass face visor + glowing mint LED eyes + cute smile + chest core LED
     ctx.saveGState()
     ctx.addPath(mpath); ctx.clip()
-    ctx.setFillColor(gHex("#16171A"))
-    ctx.setStrokeColor(gHex("#16171A"))
-    let er = CGFloat(p.hb*0.06)
-    let sp = CGFloat(p.hb*0.19)
     let lx = CGFloat(p.lookX)*hw*0.42
-    let ly = CGFloat(p.lookY)*hh*0.28 + hh*0.12 + CGFloat(p.eyeRoll)*hh*1.25
+    let ly = CGFloat(p.lookY)*hh*0.28 + hh*0.04 + CGFloat(p.eyeRoll)*hh*1.25
+    let vw = hw * 1.54
+    let vh = hh * 1.02
+    let vx = -vw * 0.5 + lx * 0.55
+    let vy = -vh * 0.5 - hh * 0.02 + CGFloat(p.lookY) * hh * 0.16
+    let vr = min(vw, vh) * 0.44
+    gRR(ctx, vx, vy, vw, vh, vr)
+    ctx.setFillColor(gHex("#061D1A", alpha: 0.96))
+    ctx.fillPath()
+    gRR(ctx, vx, vy, vw, vh, vr)
+    ctx.setStrokeColor(gHex("#B9E2CE", alpha: 0.45))
+    ctx.setLineWidth(max(0.8, hh * 0.04))
+    ctx.strokePath()
+
+    // Chest/chin core LED
+    let coreR = max(1.2, hh * 0.10)
+    ctx.setFillColor(gHex("#BDFFD6", alpha: 0.88))
+    ctx.addEllipse(in: CGRect(x: lx * 0.35 - coreR, y: hh * 0.72 - coreR, width: coreR * 2, height: coreR * 2))
+    ctx.fillPath()
+
+    // Neon-mint LED eyes inside dark visor
+    ctx.setFillColor(gHex("#BDFFD6"))
+    ctx.setStrokeColor(gHex("#BDFFD6"))
+    let er = CGFloat(p.hb*0.062)
+    let sp = CGFloat(p.hb*0.19)
     for sd: CGFloat in [-1, 1] {
         ctx.saveGState()
         ctx.translateBy(x: sd*sp+lx, y: ly)
@@ -492,6 +547,17 @@ private func drawSandroid(_ ctx: CGContext, p: GreetPose) {
             ctx.fillPath()
         }
         ctx.restoreGState()
+    }
+    // Cute glowing droid smile
+    if hh > 10 {
+        let smY = ly + hh * 0.24
+        let smW = hh * 0.26
+        ctx.setStrokeColor(gHex("#BDFFD6", alpha: 0.85))
+        ctx.setLineWidth(max(1.0, hh * 0.07)); ctx.setLineCap(.round)
+        ctx.beginPath()
+        ctx.move(to: CGPoint(x: lx - smW * 0.5, y: smY))
+        ctx.addQuadCurve(to: CGPoint(x: lx + smW * 0.5, y: smY), control: CGPoint(x: lx, y: smY + hh * 0.14))
+        ctx.strokePath()
     }
     ctx.restoreGState()
 

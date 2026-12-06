@@ -382,14 +382,14 @@ function sandroidPath(hw: number, hh: number): Path2D {
   return p;
 }
 
-/** White body gradient. A canvas gradient pads past its ends, so the corners are never left unpainted. */
+/** Sandroid signature emerald-mint droid gradient. */
 function whiteFill(
   x: CanvasRenderingContext2D, path: Path2D,
   x0: number, y0: number, x1: number, y1: number,
 ) {
   const g = x.createLinearGradient(x0, y0, x1, y1);
-  g.addColorStop(0, "rgb(251,251,252)");
-  g.addColorStop(1, "rgb(231,233,236)");
+  g.addColorStop(0, "rgb(73,192,138)");
+  g.addColorStop(1, "rgb(45,143,99)");
   x.fillStyle = g;
   x.fill(path);
 }
@@ -416,8 +416,8 @@ function drawHandR(x: CanvasRenderingContext2D, hw: number, hh: number, p: Pose)
   x.rotate(h.ang);
   rr(x, -h.L / 2, -h.T / 2, h.L, h.T, h.T / 2);
   const g = x.createLinearGradient(h.L / 2, -h.T / 2, -h.L / 2, h.T / 2);
-  g.addColorStop(0, "rgb(251,251,252)");
-  g.addColorStop(1, "rgb(231,233,236)");
+  g.addColorStop(0, "rgb(73,192,138)");
+  g.addColorStop(1, "rgb(45,143,99)");
   x.fillStyle = g;
   x.fill();
   x.strokeStyle = "rgba(0,0,0,0.08)";
@@ -431,12 +431,12 @@ function drawSandroid(x: CanvasRenderingContext2D, p: Pose) {
   const hw = hh * ASP;
   if (hh <= 0.4) return;
 
-  // Halo: golden → blue, two passes for a soft aura
+  // Halo: emerald mint → blue, two passes for a soft aura
   if (p.halo > 0) {
     const bl = p.haloBlue;
-    const cr = Math.round(lerp(232, 59, bl));
-    const cg = Math.round(lerp(195, 158, bl));
-    const cb = Math.round(lerp(154, 255, bl));
+    const cr = Math.round(lerp(73, 59, bl));
+    const cg = Math.round(lerp(192, 158, bl));
+    const cb = Math.round(lerp(138, 255, bl));
     for (const [R, alpha] of [[hw * 2.6, 0.18], [hw * 4.2, 0.07]] as const) {
       const g = x.createRadialGradient(p.x, p.y, 0, p.x, p.y, R);
       g.addColorStop(0, `rgba(${cr},${cg},${cb},${alpha * p.halo})`);
@@ -456,26 +456,65 @@ function drawSandroid(x: CanvasRenderingContext2D, p: Pose) {
   drawHandL(x, hw, hh, p);
   drawHandR(x, hw, hh, p);
 
+  // Dual Sandroid antennae with glowing LED tips + graphite ear-pods
+  const stemW = Math.max(1.2, hh * 0.11);
+  const tipR = Math.max(1.5, hh * 0.13);
+  x.lineCap = "round";
+  for (const sd of [-1, 1]) {
+    const bx = sd * hw * 0.40, by = -hh * 0.78;
+    const tx = sd * hw * 0.62, ty = -hh * 1.28;
+    x.strokeStyle = "#152E27";
+    x.lineWidth = stemW;
+    x.beginPath(); x.moveTo(bx, by); x.lineTo(tx, ty); x.stroke();
+    x.fillStyle = "rgba(189,255,214,0.30)";
+    x.beginPath(); x.arc(tx, ty, tipR * 1.6, 0, Math.PI * 2); x.fill();
+    x.fillStyle = "#BDFFD6";
+    x.beginPath(); x.arc(tx, ty, tipR, 0, Math.PI * 2); x.fill();
+  }
+  const podW = hh * 0.18, podH = hh * 0.56;
+  x.fillStyle = "rgba(21,46,39,0.92)";
+  for (const sd of [-1, 1]) {
+    rr(x, sd * hw * 0.96 - podW * 0.5, -podH * 0.5, podW, podH, podW * 0.45);
+    x.fill();
+  }
+
   const body = sandroidPath(hw, hh);
   whiteFill(x, body, hw * 0.6, -hh, -hw * 0.6, hh);
+  x.strokeStyle = "rgba(21,46,39,0.75)";
+  x.lineWidth = Math.max(1.0, hh * 0.06);
+  x.stroke(body);
 
   if (p.tint > 0) {
     const g = x.createLinearGradient(0, hh, 0, -hh * 0.1);
-    g.addColorStop(0, `rgba(127,180,234,${p.tint})`);
-    g.addColorStop(1, "rgba(127,180,234,0)");
+    g.addColorStop(0, `rgba(59,158,255,${p.tint * 0.42})`);
+    g.addColorStop(1, "rgba(59,158,255,0)");
     x.fillStyle = g;
     x.fill(body);
   }
 
-  // Eyes
+  // Dark glass visor + glowing mint LED eyes + smile + chest core LED
   x.save();
   x.clip(body);
-  x.fillStyle = "#16171A";
-  x.strokeStyle = "#16171A";
-  const er = p.hb * 0.06;
-  const sp = p.hb * 0.19;
   const lx = p.lookX * hw * 0.42;
-  const ly = p.lookY * hh * 0.28 + hh * 0.12 + p.eyeRoll * hh * 1.25;
+  const ly = p.lookY * hh * 0.28 + hh * 0.04 + p.eyeRoll * hh * 1.25;
+  const vw = hw * 1.54, vh = hh * 1.02;
+  const vx = -vw * 0.5 + lx * 0.55;
+  const vy = -vh * 0.5 - hh * 0.02 + p.lookY * hh * 0.16;
+  rr(x, vx, vy, vw, vh, Math.min(vw, vh) * 0.44);
+  x.fillStyle = "rgba(6,29,26,0.96)";
+  x.fill();
+  x.strokeStyle = "rgba(185,226,206,0.45)";
+  x.lineWidth = Math.max(0.8, hh * 0.04);
+  x.stroke();
+
+  const coreR = Math.max(1.2, hh * 0.10);
+  x.fillStyle = "rgba(189,255,214,0.88)";
+  x.beginPath(); x.arc(lx * 0.35, hh * 0.72, coreR, 0, Math.PI * 2); x.fill();
+
+  x.fillStyle = "#BDFFD6";
+  x.strokeStyle = "#BDFFD6";
+  const er = p.hb * 0.062;
+  const sp = p.hb * 0.19;
   for (const sd of [-1, 1]) {
     x.save();
     x.translate(sd * sp + lx, ly);
@@ -498,6 +537,16 @@ function drawSandroid(x: CanvasRenderingContext2D, p: Pose) {
       x.fill();
     }
     x.restore();
+  }
+  if (hh > 10) {
+    const smY = ly + hh * 0.24, smW = hh * 0.26;
+    x.strokeStyle = "rgba(189,255,214,0.85)";
+    x.lineWidth = Math.max(1.0, hh * 0.07);
+    x.lineCap = "round";
+    x.beginPath();
+    x.moveTo(lx - smW * 0.5, smY);
+    x.quadraticCurveTo(lx, smY + hh * 0.14, lx + smW * 0.5, smY);
+    x.stroke();
   }
   x.restore();
 

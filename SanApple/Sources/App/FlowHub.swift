@@ -843,20 +843,46 @@ struct SandroidCrewIcon: View {
     }
 }
 
-/// Sandroid as a small logo: the white body and its two eyes.
+/// Sandroid as a small emerald droid logo: dual antennae, mint chassis, dark visor, and glowing neon-mint eyes.
 struct HubSandroid: View {
     var size: CGFloat = 28
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: size * 0.33, style: .continuous)
-                .fill(LinearGradient(colors: [.white, Color(hex: "#C9CBD1")], startPoint: .top, endPoint: .bottom))
-            HStack(spacing: size * 0.2) {
-                Capsule().fill(Color(hex: "#1A1412")).frame(width: size * 0.11, height: size * 0.22)
-                Capsule().fill(Color(hex: "#1A1412")).frame(width: size * 0.11, height: size * 0.22)
+            // Dual antennae
+            Path { p in
+                p.move(to: CGPoint(x: size * 0.34, y: size * 0.20))
+                p.addLine(to: CGPoint(x: size * 0.24, y: size * 0.04))
+                p.move(to: CGPoint(x: size * 0.66, y: size * 0.20))
+                p.addLine(to: CGPoint(x: size * 0.76, y: size * 0.04))
             }
+            .stroke(Color(hex: "#49C08A"), style: StrokeStyle(lineWidth: max(1.4, size * 0.07), lineCap: .round))
+            // Rounded emerald droid head
+            RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
+                .fill(LinearGradient(colors: [Color(hex: "#49C08A"), Color(hex: "#2D8F63")], startPoint: .top, endPoint: .bottom))
+                .overlay(
+                    RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
+                        .strokeBorder(Color(hex: "#152E27").opacity(0.75), lineWidth: 1)
+                )
+                .frame(width: size, height: size * 0.68)
+                .offset(y: size * 0.12)
+            // Dark glass visor
+            RoundedRectangle(cornerRadius: size * 0.20, style: .continuous)
+                .fill(Color(hex: "#061D1A"))
+                .overlay(
+                    RoundedRectangle(cornerRadius: size * 0.20, style: .continuous)
+                        .strokeBorder(Color(hex: "#B9E2CE").opacity(0.4), lineWidth: 0.7)
+                )
+                .frame(width: size * 0.78, height: size * 0.42)
+                .offset(y: size * 0.12)
+            // Glowing neon-mint LED eyes
+            HStack(spacing: size * 0.18) {
+                Capsule().fill(Color(hex: "#BDFFD6")).frame(width: size * 0.11, height: size * 0.20)
+                Capsule().fill(Color(hex: "#BDFFD6")).frame(width: size * 0.11, height: size * 0.20)
+            }
+            .offset(y: size * 0.12)
         }
-        .frame(width: size, height: size * 0.72)
+        .frame(width: size, height: size * 0.88)
     }
 }
 
