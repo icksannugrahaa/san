@@ -1,0 +1,27 @@
+# The community's SanBots: every shared file checked (format, no secret, no local path, nothing
+# autonomous) and the index in step. Runs only when community/san-bots/ changes.
+name: Community SanBots
+
+on:
+  pull_request:
+    paths:
+      - 'community/san-bots/**'
+      - 'scripts/community-san-bots.py'
+  push:
+    branches: [main]
+    paths:
+      - 'community/san-bots/**'
+      - 'scripts/community-san-bots.py'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check the community's SanBots
+        run: python3 scripts/community-san-bots.py

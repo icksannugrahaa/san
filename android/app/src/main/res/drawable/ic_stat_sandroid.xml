@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Monochrome Sandroid droid head with dual antennae and eye cutouts for the Android status bar. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.6" android:strokeLineCap="round"
+        android:pathData="M8.5,6.8 L6.2,3.4 M15.5,6.8 L17.8,3.4" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M6.2,3.4 m-1.1,0 a1.1,1.1 0 1,0 2.2,0 a1.1,1.1 0 1,0 -2.2,0 M17.8,3.4 m-1.1,0 a1.1,1.1 0 1,0 2.2,0 a1.1,1.1 0 1,0 -2.2,0" />
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+        android:pathData="M6.5,6.4 L17.5,6.4 A4.5,4.5 0 0,1 22,10.9 L22,15.5 A4.5,4.5 0 0,1 17.5,20 L6.5,20 A4.5,4.5 0 0,1 2,15.5 L2,10.9 A4.5,4.5 0 0,1 6.5,6.4 Z M8.3,11.2 C7.6,11.2 7.1,11.7 7.1,12.4 L7.1,13.9 C7.1,14.6 7.6,15.1 8.3,15.1 C9.0,15.1 9.5,14.6 9.5,13.9 L9.5,12.4 C9.5,11.7 9.0,11.2 8.3,11.2 Z M15.7,11.2 C15.0,11.2 14.5,11.7 14.5,12.4 L14.5,13.9 C14.5,14.6 15.0,15.1 15.7,15.1 C16.4,15.1 16.9,14.6 16.9,13.9 L16.9,12.4 C16.9,11.7 16.4,11.2 15.7,11.2 Z" />
+</vector>

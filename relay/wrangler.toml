@@ -1,0 +1,15 @@
+# SAN relay: forwards Live Activity pushes from the Mac app to Apple (APNs).
+# Deploy: see README.md. Secrets (never in git): APNS_KEY, APNS_KEY_ID.
+name = "san-relay"
+main = "src/index.ts"
+compatibility_date = "2026-09-01"
+workers_dev = true
+
+[vars]
+APNS_TEAM_ID = "SANDROID_TEAM_ID"
+APNS_TOPIC = "id.my.sandroid.san.push-type.liveactivity"
+# The other iPhone apps the Mac may push to (the request names its app).
+APNS_APPS = "id.my.sandroid.san,id.my.sandroid.sanDock"
+
+[observability]
+enabled = false
