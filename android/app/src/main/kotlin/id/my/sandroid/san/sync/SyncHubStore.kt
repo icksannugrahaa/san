@@ -51,6 +51,7 @@ data class SyncedFileRecord(
     val uriString: String?,
     val ts: Long,
     val mime: String = "*/*",
+    val sha256: String = "",
 )
 
 /**
@@ -372,7 +373,7 @@ class SyncHubStore(
             }
             link.sendFileEnd(id)
             main.post {
-                fileHistory = listOf(SyncedFileRecord(id, name, bytes.size.toLong(), false, uri.toString(), System.currentTimeMillis(), mime)) + fileHistory.take(29)
+                fileHistory = listOf(SyncedFileRecord(id, name, bytes.size.toLong(), false, uri.toString(), System.currentTimeMillis(), mime, sha)) + fileHistory.filterNot { it.sha256.isNotEmpty() && it.sha256 == sha }.take(29)
                 saveFiles()
                 showStatus("Sent $name to Mac Files & Shelf ✓")
             }
@@ -407,9 +408,25 @@ class SyncHubStore(
                 out.write(part)
             }
             val data = out.toByteArray()
-            if (transfer.sha256.isNotEmpty() && sha256Hex(data) != transfer.sha256) {
+            val actualSha = sha256Hex(data)
+            if (transfer.sha256.isNotEmpty() && actualSha != transfer.sha256) {
                 linkProvider()?.sendFileAck(transfer.id, false, "checksum mismatch")
                 showStatus("Checksum error for ${transfer.name}")
+                return@execute
+            }
+            // Deduplicate: if this exact file (by SHA-256 or name+size) is already in history, ack without saving a duplicate.
+            val existing = fileHistory.firstOrNull {
+                (it.sha256.isNotEmpty() && it.sha256 == actualSha) ||
+                    (it.name == transfer.name && it.sizeBytes == data.size.toLong())
+            }
+            if (existing != null) {
+                linkProvider()?.sendFileAck(transfer.id, true, null)
+                if (existing.sha256.isEmpty()) {
+                    main.post {
+                        fileHistory = fileHistory.map { if (it.id == existing.id) it.copy(sha256 = actualSha) else it }
+                        saveFiles()
+                    }
+                }
                 return@execute
             }
             val savedUri = saveReceivedFile(transfer.name, transfer.mime, data)
@@ -421,7 +438,7 @@ class SyncHubStore(
             linkProvider()?.sendFileAck(transfer.id, true, null)
             main.post {
                 fileHistory = listOf(
-                    SyncedFileRecord(transfer.id, transfer.name, data.size.toLong(), true, savedUri.toString(), System.currentTimeMillis(), transfer.mime),
+                    SyncedFileRecord(transfer.id, transfer.name, data.size.toLong(), true, savedUri.toString(), System.currentTimeMillis(), transfer.mime, actualSha),
                 ) + fileHistory.take(29)
                 saveFiles()
                 showStatus("Saved ${transfer.name} to Downloads/SAN ✓")
@@ -740,7 +757,8 @@ class SyncHubStore(
                         .put("fromMac", f.fromMac)
                         .put("uri", f.uriString ?: "")
                         .put("ts", f.ts)
-                        .put("mime", f.mime),
+                        .put("mime", f.mime)
+                        .put("sha256", f.sha256),
                 )
             }
             return arr.toString()
@@ -762,6 +780,7 @@ class SyncHubStore(
                     uriString = o.optString("uri", "").ifBlank { null },
                     ts = o.optLong("ts", 0L),
                     mime = o.optString("mime", "*/*").ifBlank { "*/*" },
+                    sha256 = o.optString("sha256", ""),
                 )
             }
         }

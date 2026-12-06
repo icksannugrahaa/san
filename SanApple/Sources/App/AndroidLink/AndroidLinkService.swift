@@ -83,6 +83,10 @@ final class AndroidLinkAppHost: AndroidLinkHost, @unchecked Sendable {
                 // Push existing Mac Copies backlog (pinned + latest recent) silently so both devices start in sync.
                 ClipKeeper.shared.syncSnapshotToPhone()
             }
+            if connectedCount > 0 && caps.files && !wasConnected {
+                // Auto-sync existing Mac Files & Shelf backlog (deduplicated by SHA-256) so both devices stay in sync.
+                FileShelfStore.shared.syncSnapshotToPhone()
+            }
         }
     }
 

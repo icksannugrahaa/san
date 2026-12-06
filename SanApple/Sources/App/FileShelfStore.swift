@@ -44,7 +44,7 @@ final class FileShelfStore: ObservableObject {
     }
 
     @discardableResult
-    func addFiles(_ urls: [URL]) -> [FileShelfItem] {
+    func addFiles(_ urls: [URL], syncToPhone: Bool = true) -> [FileShelfItem] {
         guard !urls.isEmpty else { return [] }
         let fm = FileManager.default
         try? fm.createDirectory(at: Self.shelfDir, withIntermediateDirectories: true)
@@ -87,6 +87,11 @@ final class FileShelfStore: ObservableObject {
         }
         sweepExpired()
         save()
+        #if !APPSTORE
+        if syncToPhone, !added.isEmpty {
+            PhoneBridgeStore.shared.autoSyncFilesToPhone(added.map(\.url))
+        }
+        #endif
         return added
     }
 
@@ -129,6 +134,9 @@ final class FileShelfStore: ObservableObject {
                     items = Array(items.prefix(Self.maxItems))
                 }
                 save()
+                #if !APPSTORE
+                PhoneBridgeStore.shared.autoSyncFilesToPhone([item.url])
+                #endif
                 return true
             } catch {
                 return false
@@ -161,6 +169,15 @@ final class FileShelfStore: ObservableObject {
         items.removeAll()
         save()
     }
+
+    #if !APPSTORE
+    /// Auto-syncs existing Mac Files & Shelf backlog to the paired Android phone on connect (deduplicated by SHA-256).
+    func syncSnapshotToPhone() {
+        let urls = Array(items.prefix(15).reversed()).map(\.url)
+        guard !urls.isEmpty else { return }
+        PhoneBridgeStore.shared.autoSyncFilesToPhone(urls, silent: true)
+    }
+    #endif
 
     func copyFileToClipboard(_ item: FileShelfItem) {
         let board = NSPasteboard.general

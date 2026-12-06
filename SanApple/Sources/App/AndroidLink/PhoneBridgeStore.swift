@@ -250,32 +250,95 @@ final class PhoneBridgeStore: ObservableObject {
         }
     }
 
-    // MARK: - File Transfer (Mac ↔ Android)
+    // MARK: - File Transfer (Mac ↔ Android, automatic + manual sequential queue)
 
+    private static let syncedHashesKey = "san.phone.syncedFileHashes.v1"
+    private var syncedFileHashes: [String] = UserDefaults.standard.stringArray(forKey: "san.phone.syncedFileHashes.v1") ?? []
+    private var outboundFileQueue: [(url: URL, force: Bool, silent: Bool)] = []
+    private var isSendingFile = false
+
+    private func rememberSyncedFileHash(_ sha: String) {
+        let clean = sha.lowercased()
+        guard !clean.isEmpty else { return }
+        syncedFileHashes.removeAll { $0 == clean }
+        syncedFileHashes.append(clean)
+        if syncedFileHashes.count > 200 {
+            syncedFileHashes = Array(syncedFileHashes.suffix(200))
+        }
+        UserDefaults.standard.set(syncedFileHashes, forKey: Self.syncedHashesKey)
+    }
+
+    private func hasSyncedFileHash(_ sha: String) -> Bool {
+        syncedFileHashes.contains(sha.lowercased())
+    }
+
+    /// Automatically syncs newly added or backlog shelf files to the paired Android phone (skips already-synced SHA-256).
+    func autoSyncFilesToPhone(_ urls: [URL], silent: Bool = false) {
+        guard canShareFiles, !urls.isEmpty else { return }
+        for url in urls {
+            outboundFileQueue.append((url: url, force: false, silent: silent))
+        }
+        drainOutboundFileQueue()
+    }
+
+    /// Manually sends a file to the paired Android phone (always sends even if previously synced).
     func sendFileToPhone(_ url: URL) {
         guard canShareFiles else {
             showTemporaryStatus("Android phone not connected")
             return
         }
+        outboundFileQueue.append((url: url, force: true, silent: false))
+        drainOutboundFileQueue()
+    }
+
+    private func drainOutboundFileQueue() {
+        guard !isSendingFile, !outboundFileQueue.isEmpty else { return }
+        guard canShareFiles else {
+            outboundFileQueue.removeAll()
+            return
+        }
+        let next = outboundFileQueue.removeFirst()
+        isSendingFile = true
+        let url = next.url
+        let force = next.force
+        let silent = next.silent
         let name = url.lastPathComponent
+
         Task.detached(priority: .userInitiated) {
+            defer {
+                Task { @MainActor in
+                    self.isSendingFile = false
+                    self.drainOutboundFileQueue()
+                }
+            }
             guard let data = try? Data(contentsOf: url) else {
-                await MainActor.run { self.showTemporaryStatus("Cannot read \(name)") }
+                if !silent {
+                    await MainActor.run { self.showTemporaryStatus("Cannot read \(name)") }
+                }
                 return
             }
             guard data.count <= AndroidLinkProtocol.maxTransferBytes else {
-                await MainActor.run { self.showTemporaryStatus("\(name) exceeds 25 MB limit") }
+                if !silent {
+                    await MainActor.run { self.showTemporaryStatus("\(name) exceeds 25 MB limit") }
+                }
                 return
             }
-            let id = UUID().uuidString
             let sha = AndroidLinkProtocol.sha256Hex(data)
+            let alreadySynced = await MainActor.run { self.hasSyncedFileHash(sha) }
+            if !force && alreadySynced {
+                return
+            }
+
+            let id = UUID().uuidString
             let chunkSize = AndroidLinkProtocol.fileChunkRawBytes
             let totalChunks = max(1, (data.count + chunkSize - 1) / chunkSize)
             let mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
 
             await MainActor.run {
-                self.activeTransferText = "Sending \(name)…"
-                self.activeTransferProgress = 0.02
+                if !silent {
+                    self.activeTransferText = "Sending \(name)…"
+                    self.activeTransferProgress = 0.02
+                }
                 AndroidLinkService.shared.sendFileLine([
                     "type": "fileStart",
                     "id": id,
@@ -300,7 +363,9 @@ final class PhoneBridgeStore: ObservableObject {
                         "seq": seq,
                         "data": b64,
                     ])
-                    self.activeTransferProgress = progress
+                    if !silent {
+                        self.activeTransferProgress = progress
+                    }
                 }
                 if seq % 8 == 7 {
                     try? await Task.sleep(for: .milliseconds(12))
@@ -309,7 +374,10 @@ final class PhoneBridgeStore: ObservableObject {
 
             await MainActor.run {
                 AndroidLinkService.shared.sendFileLine(["type": "fileEnd", "id": id])
-                self.showTemporaryStatus("Sent \(name) to \(self.primaryDeviceName) ✓")
+                self.rememberSyncedFileHash(sha)
+                if !silent {
+                    self.showTemporaryStatus("Synced \(name) → \(self.primaryDeviceName) ✓")
+                }
             }
         }
     }
@@ -345,9 +413,9 @@ final class PhoneBridgeStore: ObservableObject {
             }
             combined.append(part)
         }
+        let actualSha = AndroidLinkProtocol.sha256Hex(combined)
         if !transfer.expectedSha256.isEmpty {
-            let actual = AndroidLinkProtocol.sha256Hex(combined)
-            guard actual == transfer.expectedSha256 else {
+            guard actualSha == transfer.expectedSha256 else {
                 sendFileAck(id: id, ok: false, error: "checksum mismatch")
                 showTemporaryStatus("Checksum mismatch for \(transfer.name)")
                 return
@@ -359,7 +427,8 @@ final class PhoneBridgeStore: ObservableObject {
         let tmpFile = tmpDir.appendingPathComponent(transfer.name)
         do {
             try combined.write(to: tmpFile, options: .atomic)
-            let added = FileShelfStore.shared.addFiles([tmpFile])
+            rememberSyncedFileHash(actualSha)
+            let added = FileShelfStore.shared.addFiles([tmpFile], syncToPhone: false)
             try? FileManager.default.removeItem(at: tmpDir)
             sendFileAck(id: id, ok: true, error: nil)
             SoundEngine.shared.play("approve")
