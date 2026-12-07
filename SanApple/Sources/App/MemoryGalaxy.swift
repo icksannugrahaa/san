@@ -980,7 +980,7 @@ struct HubMemoryGraphPage: View {
 
     var body: some View {
         ZStack {
-            TimelineView(.animation(paused: !visible)) { timeline in
+            TimelineView(.animation(minimumInterval: SandroidFrameClock.interval(fps: 30), paused: !visible)) { timeline in
                 Canvas { ctx, size in
                     GalaxyRenderer.draw(&ctx, size: size, now: timeline.date.timeIntervalSinceReferenceDate, m: model)
                 }

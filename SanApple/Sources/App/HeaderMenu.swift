@@ -312,6 +312,96 @@ final class HeaderMenuStore: ObservableObject {
         pinnedItems = Set(HeaderMenuItem.allCases.filter { $0.isAvailable(in: state) })
     }
 
+    struct NotchSafeSplit {
+        let leftEar: [HeaderMenuItem]
+        let rightEar: [HeaderMenuItem]
+        let overflow: [HeaderMenuItem]
+    }
+
+    private func estimatedWidth(for item: HeaderMenuItem) -> CGFloat {
+        switch item {
+        case .claudePlan: return 86
+        case .settings, .sound, .enlarge: return 28
+        default: return 34
+        }
+    }
+
+    /// Computes exact notch-safe header placement so 0 icons ever collide with the
+    /// physical MacBook camera dead-zone. Excess pinned items automatically route
+    /// to `overflow` (rendered in the Below-Camera Overflow Rail).
+    func splitForHeader(islandWidth: CGFloat, notchWidth: CGFloat, avoidsNotch: Bool, heldOpen: Bool, state: AppState) -> NotchSafeSplit {
+        let leftAll = pinnedItems(on: .left, state: state)
+        let rightAll = pinnedItems(on: .right, state: state)
+
+        if avoidsNotch {
+            // Leave a generous 24pt safety buffer around the physical camera notch.
+            let wingWidth = max(0, (islandWidth - notchWidth - 24) / 2)
+            // Left wing reserves 14pt leading padding + 30pt Main Menu button + 6pt gap.
+            let leftBudget = max(0, wingWidth - 50)
+            // Right wing reserves 16pt trailing padding + optional 22pt Close button.
+            let rightBudget = max(0, wingWidth - (heldOpen ? 18 : 42))
+
+            var leftEar: [HeaderMenuItem] = []
+            var leftOverflow: [HeaderMenuItem] = []
+            var usedLeft: CGFloat = 0
+            for item in leftAll {
+                let w = estimatedWidth(for: item)
+                if usedLeft + w <= leftBudget {
+                    leftEar.append(item)
+                    usedLeft += w
+                } else {
+                    leftOverflow.append(item)
+                }
+            }
+
+            var rightEar: [HeaderMenuItem] = []
+            var rightOverflow: [HeaderMenuItem] = []
+            var usedRight: CGFloat = 0
+            for item in rightAll {
+                let w = estimatedWidth(for: item)
+                if usedRight + w <= rightBudget {
+                    rightEar.append(item)
+                    usedRight += w
+                } else {
+                    rightOverflow.append(item)
+                }
+            }
+
+            return NotchSafeSplit(leftEar: leftEar, rightEar: rightEar, overflow: leftOverflow + rightOverflow)
+        } else {
+            // Non-notch display (Floating Pill / Corner Dock / external monitor): still protect against row squishing.
+            let totalBudget = max(0, islandWidth - (heldOpen ? 76 : 102))
+            var used: CGFloat = 0
+            var leftEar: [HeaderMenuItem] = []
+            var rightEar: [HeaderMenuItem] = []
+            var overflow: [HeaderMenuItem] = []
+
+            for item in leftAll {
+                let w = estimatedWidth(for: item)
+                if used + w <= totalBudget {
+                    leftEar.append(item)
+                    used += w
+                } else {
+                    overflow.append(item)
+                }
+            }
+            for item in rightAll {
+                let w = estimatedWidth(for: item)
+                if used + w <= totalBudget {
+                    rightEar.append(item)
+                    used += w
+                } else {
+                    overflow.append(item)
+                }
+            }
+            return NotchSafeSplit(leftEar: leftEar, rightEar: rightEar, overflow: overflow)
+        }
+    }
+
+    func hasHeaderOverflow(islandWidth: CGFloat, notchWidth: CGFloat, avoidsNotch: Bool, heldOpen: Bool, state: AppState) -> Bool {
+        !splitForHeader(islandWidth: islandWidth, notchWidth: notchWidth, avoidsNotch: avoidsNotch, heldOpen: heldOpen, state: state).overflow.isEmpty
+    }
+
     private func save() {
         defaults.set(pinnedItems.map(\.rawValue).sorted(), forKey: Self.pinnedKey)
         let rawSides = Dictionary(uniqueKeysWithValues: sideOverrides.map { ($0.key.rawValue, $0.value.rawValue) })
@@ -334,25 +424,42 @@ struct MainMenuIslandView: View {
         let leftItems = menu.availableItems(on: .left, state: state)
         let rightItems = menu.availableItems(on: .right, state: state)
         let pinnedCount = HeaderMenuItem.allCases.filter { $0.isAvailable(in: state) && menu.isPinned($0) }.count
+        let avoidsNotch = state.hasNotch && state.islandPlacement == .notch
+        let currentW = islandSize(mode: .expanded, view: state.view, nw: state.notchWidth, nh: state.notchHeight).0
+        let split = menu.splitForHeader(islandWidth: currentW, notchWidth: state.notchWidth, avoidsNotch: avoidsNotch, heldOpen: false, state: state)
 
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Text("Main Menu")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color(hex: "#F5F6F8"))
-                Text("\(pinnedCount) pinned to header")
-                    .font(.system(size: 10))
-                    .foregroundStyle(Color(hex: "#8E939C"))
+                    .foregroundStyle(SanTokens.textPrimary)
+                Text("\(pinnedCount) pinned")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(SanTokens.accentBright)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(SanTokens.accentSoft)
+                    .clipShape(Capsule())
+                if avoidsNotch {
+                    Text(split.overflow.isEmpty
+                         ? "Camera Safe · L \(split.leftEar.count) · R \(split.rightEar.count)"
+                         : "Camera Safe · L \(split.leftEar.count) · R \(split.rightEar.count) · Rail \(split.overflow.count)")
+                        .font(.system(size: 9.5, weight: .medium))
+                        .foregroundStyle(SanTokens.textSecondary)
+                        .lineLimit(1)
+                }
                 Spacer()
                 Button("Defaults") {
                     withAnimation(.easeInOut(duration: 0.2)) { menu.resetDefaults() }
                 }
-                .font(.system(size: 10))
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(SanTokens.textSecondary)
                 .help("Restore default minimal header pins")
                 Button("Pin All") {
                     withAnimation(.easeInOut(duration: 0.2)) { menu.pinAll(state: state) }
                 }
-                .font(.system(size: 10))
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(SanTokens.accentBright)
                 .help("Pin all available features to the header")
             }
 
@@ -360,7 +467,7 @@ struct MainMenuIslandView: View {
                 sectionColumn(side: .left, items: leftItems)
 
                 Rectangle()
-                    .fill(Color.white.opacity(0.09))
+                    .fill(SanTokens.border)
                     .frame(width: 1)
                     .padding(.vertical, 2)
 
@@ -420,21 +527,20 @@ struct MainMenuIslandView: View {
                 item.performAction(in: state)
             } label: {
                 HStack(spacing: 8) {
-                    Image(systemName: iconName)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(active ? Color(hex: "#60A5FA") : Color(hex: "#E2E8F0"))
+                    SanIconGlyph(icon: iconName, size: 13.5, weight: .medium)
+                        .foregroundStyle(active ? SanTokens.accentBright : SanTokens.textPrimary)
                         .frame(width: 22, height: 22)
-                        .background(active ? Color(hex: "#60A5FA").opacity(0.16) : Color.white.opacity(0.06))
+                        .background(active ? SanTokens.accentSoft : SanTokens.surfaceElevated)
                         .clipShape(RoundedRectangle(cornerRadius: 6))
 
                     VStack(alignment: .leading, spacing: 1) {
                         Text(item.title)
                             .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(Color(hex: "#F5F6F8"))
+                            .foregroundStyle(SanTokens.textPrimary)
                             .lineLimit(1)
                         Text(statusSubtitle(for: item))
                             .font(.system(size: 9))
-                            .foregroundStyle(Color(hex: "#8E939C"))
+                            .foregroundStyle(SanTokens.textSecondary)
                             .lineLimit(1)
                     }
                     Spacer(minLength: 2)
@@ -448,9 +554,9 @@ struct MainMenuIslandView: View {
             } label: {
                 Text(currentSide.shortLabel)
                     .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(Color(hex: "#AEB4BE"))
+                    .foregroundStyle(SanTokens.textSecondary)
                     .frame(width: 18, height: 18)
-                    .background(Color.white.opacity(0.07))
+                    .background(SanTokens.surfaceElevated)
                     .clipShape(RoundedRectangle(cornerRadius: 4))
             }
             .buttonStyle(.plain)
@@ -461,9 +567,9 @@ struct MainMenuIslandView: View {
             } label: {
                 Image(systemName: pinned ? "pin.fill" : "pin")
                     .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(pinned ? Color(hex: "#60A5FA") : Color(hex: "#6B7280"))
+                    .foregroundStyle(pinned ? SanTokens.accentBright : SanTokens.textMuted)
                     .frame(width: 20, height: 20)
-                    .background(pinned ? Color(hex: "#60A5FA").opacity(0.16) : Color.white.opacity(0.04))
+                    .background(pinned ? SanTokens.accentSoft : SanTokens.surface)
                     .clipShape(RoundedRectangle(cornerRadius: 5))
             }
             .buttonStyle(.plain)
@@ -471,10 +577,10 @@ struct MainMenuIslandView: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
-        .background(Color.white.opacity(pinned ? 0.07 : 0.035))
+        .background(pinned ? SanTokens.surfaceElevated : SanTokens.surface)
         .overlay(
             RoundedRectangle(cornerRadius: 8)
-                .stroke(pinned ? Color(hex: "#60A5FA").opacity(0.28) : Color.white.opacity(0.06), lineWidth: 1)
+                .stroke(pinned ? SanTokens.accentBorder : SanTokens.border.opacity(0.75), lineWidth: 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: 8))
     }

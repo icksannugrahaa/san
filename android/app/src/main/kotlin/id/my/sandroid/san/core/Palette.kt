@@ -12,14 +12,14 @@ data class Palette(
 ) {
     companion object {
         val DARK = Palette(
-            background = 0xFF0E0F12, card = 0xFF16171B, line = 0xFF26282E,
-            text = 0xFFF3F4F6, textDim = 0xFFA1A6B0, accent = 0xFF8AB4FF, onAccent = 0xFF0E0F12, error = 0xFFFF8A80,
+            background = 0xFF0B0E12, card = 0xFF12171E, line = 0xFF273140,
+            text = 0xFFF1F5F9, textDim = 0xFF94A3B8, accent = 0xFF34D399, onAccent = 0xFF04130D, error = 0xFFF87171,
         )
 
-        /** The light set: the same roles on a pale page. */
+        /** Ceramic Paper Light palette with Deep Emerald accents. */
         val LIGHT = Palette(
-            background = 0xFFF4F5F7, card = 0xFFFFFFFF, line = 0xFFD8DBE0,
-            text = 0xFF14161A, textDim = 0xFF575D67, accent = 0xFF1A5FD0, onAccent = 0xFFFFFFFF, error = 0xFFB3261E,
+            background = 0xFFEEF2F0, card = 0xFFFFFFFF, line = 0xFFC5D2CC,
+            text = 0xFF0F171A, textDim = 0xFF475569, accent = 0xFF045D43, onAccent = 0xFFFFFFFF, error = 0xFFB91C1C,
         )
 
         private fun lin(c: Int): Double {

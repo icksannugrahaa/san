@@ -122,6 +122,7 @@ protocol AndroidLinkHost: AnyObject, Sendable {
     /// `{question: label}` shape with the island's own `AskQuestion.buildAnswers`.
     func answer(requestId: String, picks: [[String]])
     func onClientChange(connectedCount: Int, devices: [String], caps: AndroidLinkCaps)
+    func onTransportChange(usbActive: Bool)
     func onClipSync(device: String, id: String, text: String, app: String?, pinned: Bool, ts: UInt64)
     func onClipPin(id: String, text: String, pinned: Bool)
     func onClipRemove(id: String, text: String)
@@ -137,6 +138,7 @@ protocol AndroidLinkHost: AnyObject, Sendable {
 
 extension AndroidLinkHost {
     func onClientChange(connectedCount: Int, devices: [String], caps: AndroidLinkCaps) {}
+    func onTransportChange(usbActive: Bool) {}
     func onClipSync(device: String, id: String, text: String, app: String?, pinned: Bool, ts: UInt64) {}
     func onClipPin(id: String, text: String, pinned: Bool) {}
     func onClipRemove(id: String, text: String) {}
@@ -210,6 +212,7 @@ final class AndroidLinkHub: @unchecked Sendable {
     private struct Sub {
         let id: UInt64
         let device: String
+        let isUsb: Bool
         let send: AndroidLinkSender
         let caps: AndroidLinkCaps
     }
@@ -325,19 +328,35 @@ final class AndroidLinkHub: @unchecked Sendable {
     /// Registers a connection that has authenticated. It is sent what brings it up to date: the
     /// sessions, then the request still waiting, the question (with `answers`) and the usage (with `usage`).
     @discardableResult
-    func subscribe(caps: AndroidLinkCaps, device: String = "", now: UInt64, send: @escaping AndroidLinkSender) -> UInt64 {
+    func subscribe(caps: AndroidLinkCaps, device: String = "", isUsb: Bool = false, now: UInt64, send: @escaping AndroidLinkSender) -> UInt64 {
         lock.lock()
         expire(now: now)
+        let normDevice = device.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        // USB-over-LAN priority for the same device:
+        // 1) If this device is already connected over USB, decline duplicate LAN sockets.
+        if !normDevice.isEmpty && !isUsb && subs.contains(where: { $0.device.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == normDevice && $0.isUsb }) {
+            lock.unlock()
+            _ = send(.close(code: "closed", message: "USB active"))
+            return 0
+        }
+        // 2) If this device upgrades to USB, cleanly close any slower LAN socket for the same device.
+        var replacedLan: [Sub] = []
+        if !normDevice.isEmpty && isUsb {
+            replacedLan = subs.filter { $0.device.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == normDevice && !$0.isUsb }
+            subs.removeAll { $0.device.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == normDevice && !$0.isUsb }
+        }
         let id = nextSub
         nextSub += 1
         _ = send(.line(Self.sessionsLine(sessions, details: caps.details)))
         if let a = approval { _ = send(.line(Self.approvalLine(a))) }
         if caps.answers, let q = question { _ = send(.line(Self.questionLine(q))) }
         if caps.usage, let u = usage { _ = send(.line(u)) }
-        subs.append(Sub(id: id, device: device, send: send, caps: caps))
+        subs.append(Sub(id: id, device: device, isUsb: isUsb, send: send, caps: caps))
         let snapshot = clientSnapshotLocked()
         lock.unlock()
+        for old in replacedLan { _ = old.send(.close(code: "closed", message: "upgraded to USB")) }
         host.onClientChange(connectedCount: snapshot.count, devices: snapshot.devices, caps: snapshot.caps)
+        host.onTransportChange(usbActive: snapshot.usbActive)
         return id
     }
 
@@ -347,6 +366,7 @@ final class AndroidLinkHub: @unchecked Sendable {
         let snapshot = clientSnapshotLocked()
         lock.unlock()
         host.onClientChange(connectedCount: snapshot.count, devices: snapshot.devices, caps: snapshot.caps)
+        host.onTransportChange(usbActive: snapshot.usbActive)
     }
 
     /// Unpaired or switched off: every connection is told and closed.
@@ -357,6 +377,7 @@ final class AndroidLinkHub: @unchecked Sendable {
         lock.unlock()
         for s in gone { _ = s.send(.close(code: code, message: message)) }
         host.onClientChange(connectedCount: 0, devices: [], caps: AndroidLinkCaps())
+        host.onTransportChange(usbActive: false)
     }
 
     // MARK: Cross-device broadcasts (Mac → Android)
@@ -437,11 +458,17 @@ final class AndroidLinkHub: @unchecked Sendable {
         host.onScreenFrame(seq: seq, width: width, height: height, data: data)
     }
 
-    private func clientSnapshotLocked() -> (count: Int, devices: [String], caps: AndroidLinkCaps) {
+    private func clientSnapshotLocked() -> (count: Int, devices: [String], caps: AndroidLinkCaps, usbActive: Bool) {
         var agg = AndroidLinkCaps()
         var names: [String] = []
-        for s in subs {
+        var usbActive = false
+        let ordered = subs.sorted { lhs, rhs in
+            if lhs.isUsb != rhs.isUsb { return lhs.isUsb }
+            return lhs.id < rhs.id
+        }
+        for s in ordered {
             if !s.device.isEmpty { names.append(s.device) }
+            if s.isUsb { usbActive = true }
             agg.details = agg.details || s.caps.details
             agg.answers = agg.answers || s.caps.answers
             agg.usage = agg.usage || s.caps.usage
@@ -450,7 +477,7 @@ final class AndroidLinkHub: @unchecked Sendable {
             agg.notifications = agg.notifications || s.caps.notifications
             agg.screen = agg.screen || s.caps.screen
         }
-        return (subs.count, names, agg)
+        return (subs.count, names, agg, usbActive)
     }
 
     var clients: Int {

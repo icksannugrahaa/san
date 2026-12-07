@@ -112,13 +112,23 @@ private struct PhoneScreenWindowView: View {
     var body: some View {
         VStack(spacing: 0) {
             // Status strip
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 Circle()
                     .fill(phone.screenActive ? Color(hex: "#34D399") : Color(hex: "#FBBF24"))
                     .frame(width: 7, height: 7)
                 Text(phone.screenActive ? "\(phone.primaryDeviceName) · \(phone.approxFps) fps" : "Waiting for phone stream…")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(Color(hex: "#F5F6F8"))
+                    .lineLimit(1)
+                if phone.isConnected {
+                    Text(phone.transportLabel)
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(phone.isUsbTransport ? SanTokens.accentBright : SanTokens.textSecondary)
+                        .padding(.horizontal, 5.5)
+                        .padding(.vertical, 2)
+                        .background(phone.isUsbTransport ? SanTokens.accentSoft : SanTokens.surfaceElevated)
+                        .clipShape(Capsule())
+                }
                 Spacer()
                 Text(phone.controlReady ? "Touch + Keys" : "View Only")
                     .font(.system(size: 9.5, weight: .semibold))
@@ -127,6 +137,7 @@ private struct PhoneScreenWindowView: View {
                     .padding(.vertical, 2)
                     .background((phone.controlReady ? Color(hex: "#34D399") : Color(hex: "#FBBF24")).opacity(0.14))
                     .clipShape(Capsule())
+                    .fixedSize()
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
@@ -219,15 +230,16 @@ private struct PhoneScreenWindowView: View {
                     .disabled(quickText.isEmpty)
                 }
 
-                HStack(spacing: 10) {
+                HStack(spacing: 6) {
                     navButton("chevron.left", label: "Back") { phone.sendNavKey("back") }
                     navButton("circle", label: "Home") { phone.sendNavKey("home") }
                     navButton("square.on.square", label: "Recents") { phone.sendNavKey("recents") }
-                    Spacer()
+                    Spacer(minLength: 4)
                     Button(phone.screenActive ? "Stop" : "Start") {
                         if phone.screenActive { phone.stopScreenMirror() } else { phone.startScreenMirror() }
                     }
                     .font(.system(size: 10.5, weight: .semibold))
+                    .fixedSize()
                 }
             }
             .padding(10)
@@ -239,16 +251,20 @@ private struct PhoneScreenWindowView: View {
     private func navButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 4) {
-                Image(systemName: symbol).font(.system(size: 10.5, weight: .semibold))
-                Text(label).font(.system(size: 10.5, weight: .medium))
+                Image(systemName: symbol).font(.system(size: 10, weight: .semibold))
+                Text(label)
+                    .font(.system(size: 10, weight: .medium))
+                    .lineLimit(1)
+                    .fixedSize()
             }
             .foregroundStyle(Color(hex: "#E2E8F0"))
-            .padding(.horizontal, 9)
+            .padding(.horizontal, 8)
             .padding(.vertical, 5)
             .background(Color.white.opacity(0.08))
             .clipShape(RoundedRectangle(cornerRadius: 6))
         }
         .buttonStyle(.plain)
+        .fixedSize()
     }
 
     private static func fitSize(container: CGSize, aspect: CGFloat) -> CGSize {

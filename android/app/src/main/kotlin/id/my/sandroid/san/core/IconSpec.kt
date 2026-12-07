@@ -14,7 +14,7 @@ sealed interface IconShape {
     data class Arc(val cx: Double, val cy: Double, val r: Double, val start: Double, val sweep: Double) : IconShape
 }
 
-enum class IconKind { HOME, CHAT, SLIDERS, BACK, SEND, LOCK, SCAN, CHEVRON, CHECK, CLOSE }
+enum class IconKind { HOME, SYNC, CHAT, SLIDERS, BACK, SEND, LOCK, SCAN, CHEVRON, CHECK, CLOSE }
 
 object IconSpec {
     const val GRID = 24.0
@@ -27,6 +27,10 @@ object IconSpec {
 
     fun shapes(kind: IconKind): List<IconShape> = when (kind) {
         IconKind.HOME -> listOf(poly(4.0, 11.5, 12.0, 5.0, 20.0, 11.5), poly(6.0, 10.5, 6.0, 19.0, 18.0, 19.0, 18.0, 10.5))
+        IconKind.SYNC -> listOf(
+            poly(4.5, 9.0, 19.5, 9.0), poly(15.5, 5.5, 19.5, 9.0, 15.5, 12.5),
+            poly(19.5, 15.5, 4.5, 15.5), poly(8.5, 12.0, 4.5, 15.5, 8.5, 19.0),
+        )
         IconKind.CHAT -> listOf(IconShape.RoundRect(3.5, 5.5, 17.0, 12.0, 2.0), poly(11.0, 17.5, 7.0, 20.5, 7.0, 17.5))
         // Three horizontal rails with two knobs: "adjust", never a sun or a gear.
         IconKind.SLIDERS -> listOf(

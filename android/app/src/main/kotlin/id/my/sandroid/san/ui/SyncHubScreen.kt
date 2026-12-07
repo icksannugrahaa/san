@@ -59,7 +59,7 @@ private data class LaunchableApp(val packageName: String, val label: String)
 @Composable
 fun SyncHubScreen(
     model: AppModel,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)? = null,
     onRequestScreenShare: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -90,7 +90,12 @@ fun SyncHubScreen(
                 StateDot(linkDotColor(model))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        if (model.linkState == LinkState.CONNECTED) "Connected to ${model.desktopName ?: "Mac"}" else "Waiting for Mac on same Wi-Fi",
+                        if (model.linkState == LinkState.CONNECTED) {
+                            val via = if (model.isUsbConnected) "USB" else "LAN"
+                            "Connected to ${model.desktopName ?: "Mac"} · $via"
+                        } else {
+                            "Waiting for Mac via USB or Wi-Fi"
+                        },
                         style = TypeScale.BODY.style(t.text.c()),
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -271,28 +276,30 @@ private fun FilesTabContent(model: AppModel, onPickFiles: () -> Unit) {
                 Panel {
                     Column(
                         Modifier.fillMaxWidth().padding(Spacing.INSIDE.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Text(
-                            item.name,
-                            style = TypeScale.BODY.style(t.text.c()),
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                item.name,
+                                style = TypeScale.BODY.style(t.text.c()),
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                             Text(
                                 subtitle,
-                                Modifier.weight(1f),
                                 style = TypeScale.SECONDARY.style(if (item.fromMac && !item.savedToDevice) t.online.c() else t.textDim.c()),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            if (item.uriString != null) {
-                                TextButton(
+                        }
+                        if (item.uriString != null) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                PillButton(
+                                    "Open",
                                     onClick = {
                                         runCatching {
                                             val uri = Uri.parse(item.uriString)
@@ -303,21 +310,21 @@ private fun FilesTabContent(model: AppModel, onPickFiles: () -> Unit) {
                                             context.startActivity(i)
                                         }
                                     },
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                                ) { Text("Open") }
+                                    modifier = Modifier.weight(1f),
+                                    kind = PillKind.SECONDARY,
+                                    sidePadding = 8.dp,
+                                )
                                 if (!item.savedToDevice) {
-                                    TextButton(
+                                    PillButton(
+                                        "Save",
                                         onClick = { hub.saveShelfFileToDevice(item) },
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                                    ) {
-                                        Text(
-                                            "Save",
-                                            color = t.online.c(),
-                                            fontWeight = FontWeight.SemiBold,
-                                        )
-                                    }
+                                        modifier = Modifier.weight(1f),
+                                        kind = PillKind.PRIMARY,
+                                        sidePadding = 8.dp,
+                                    )
                                 }
-                                TextButton(
+                                PillButton(
+                                    "Share",
                                     onClick = {
                                         runCatching {
                                             val uri = Uri.parse(item.uriString)
@@ -330,8 +337,10 @@ private fun FilesTabContent(model: AppModel, onPickFiles: () -> Unit) {
                                             context.startActivity(Intent.createChooser(share, "Share ${item.name}"))
                                         }
                                     },
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                                ) { Text("Share") }
+                                    modifier = Modifier.weight(1f),
+                                    kind = PillKind.SECONDARY,
+                                    sidePadding = 8.dp,
+                                )
                             }
                         }
                     }
@@ -443,7 +452,10 @@ private fun ScreenTabContent(
             Panel {
                 Column(Modifier.padding(Spacing.INSIDE.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        if (hub.screenMirrorActive) "Sharing phone screen to Mac over encrypted LAN"
+                        if (hub.screenMirrorActive) {
+                            val via = if (model.isUsbConnected) "USB" else "LAN"
+                            "Sharing phone screen to Mac over encrypted $via"
+                        }
                         else if (hub.screenRequestedByMac) "Your Mac requested to view this phone's screen"
                         else "Stream your Android screen to SAN Mac (LAN only)",
                         style = TypeScale.BODY.style(t.text.c()),

@@ -185,23 +185,22 @@ function rgba(hex: string, alpha: number): string {
 
 // ── The backdrop ──────────────────────────────────────────────────────────────
 
-interface Particle {
+interface DataPulse {
   x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  r: number;
-  depth: number;
-  phase: number;
-  white: boolean;
+  row: number;
+  speed: number;
+  length: number;
+  bright: boolean;
 }
 
-/** The deep black, the colour and the particles, on `canvas`; `pointerFrom` is
- *  the element whose pointer pushes the particles. */
+/** SAN Architectural Telemetry Backdrop: Obsidian Slate precision blueprint grid,
+ *  magnetic cursor lens, live harmonic signal ribbons, gliding data-packet pulses,
+ *  and an illuminated stage horizon line. */
 export function backdrop(canvas: HTMLCanvasElement, color: string, pointerFrom: HTMLElement, radius = 18) {
-  let particles: Particle[] = [];
+  let pulses: DataPulse[] = [];
   let pointer: { x: number; y: number } | null = null;
   let strength = 0;
+  const step = 24;
   pointerFrom.addEventListener("pointermove", (e) => {
     const r = canvas.getBoundingClientRect();
     pointer = { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -209,16 +208,14 @@ export function backdrop(canvas: HTMLCanvasElement, color: string, pointerFrom: 
   pointerFrom.addEventListener("pointerleave", () => (pointer = null));
 
   const seed = (w: number, h: number) => {
-    const count = Math.round(Math.min(90, Math.max(24, (w * h) / 2600)));
-    particles = Array.from({ length: count }, () => ({
+    const rows = Math.max(2, Math.floor(h / step));
+    const count = Math.round(Math.min(18, Math.max(5, w / 58)));
+    pulses = Array.from({ length: count }, () => ({
       x: Math.random() * w,
-      y: Math.random() * h,
-      vx: (Math.random() - 0.5) * 6,
-      vy: -2 - Math.random() * 6,
-      r: 0.5 + Math.random() * 1.4,
-      depth: 0.35 + Math.random() * 0.65,
-      phase: Math.random() * Math.PI * 2,
-      white: Math.random() < 0.35,
+      row: 1 + Math.floor(Math.random() * Math.max(1, rows - 1)),
+      speed: 28 + Math.random() * 46,
+      length: 18 + Math.random() * 28,
+      bright: Math.random() < 0.34,
     }));
   };
 
@@ -227,67 +224,156 @@ export function backdrop(canvas: HTMLCanvasElement, color: string, pointerFrom: 
     draw(dt, t) {
       const { w, h, ctx } = fit(canvas);
       if (!ctx || w === 0) return;
-      if (particles.length === 0) seed(w, h);
+      if (pulses.length === 0) seed(w, h);
       strength += ((pointer ? 1 : 0) - strength) * Math.min(1, dt * 4);
       ctx.clearRect(0, 0, w, h);
       ctx.save();
       ctx.beginPath();
       ctx.roundRect(0, 0, w, h, radius);
       ctx.clip();
-      ctx.fillStyle = "#020203";
-      ctx.fillRect(0, 0, w, h);
-      const lin = ctx.createLinearGradient(w, 0, w * 0.35, h);
-      lin.addColorStop(0, rgba(color, 0.1));
-      lin.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = lin;
-      ctx.fillRect(0, 0, w, h);
-      // The voice brightens the glow and lifts the particles.
-      const breath = 0.85 + 0.15 * Math.sin(t * 0.9) + voice * 0.55;
-      const rad = ctx.createRadialGradient(w * 0.92, -h * 0.15, 0, w * 0.92, -h * 0.15, Math.max(w, h) * 0.55 * breath);
-      rad.addColorStop(0, rgba(color, 0.3 * breath));
-      rad.addColorStop(0.5, rgba(color, 0.08));
-      rad.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = rad;
+
+      // 1. Obsidian Slate directional base
+      const base = ctx.createLinearGradient(0, 0, w, h);
+      base.addColorStop(0, "#101720");
+      base.addColorStop(0.55, "#0C1219");
+      base.addColorStop(1, "#0A1314");
+      ctx.fillStyle = base;
       ctx.fillRect(0, 0, w, h);
 
-      for (const p of particles) {
-        // Drift, always; the pointer pushes them away.
-        const lift = 1 + voice * 5;
-        p.x += p.vx * dt * p.depth;
-        p.y += p.vy * dt * p.depth * lift;
-        let alpha = (0.22 + 0.5 * (0.5 + 0.5 * Math.sin(t * (1.2 + p.depth) + p.phase))) * p.depth + voice * 0.35;
-        let r = p.r * (1 + voice * 0.6);
-        if (pointer && strength > 0.01) {
-          const dx = p.x - pointer.x;
-          const dy = p.y - pointer.y;
-          const d = Math.hypot(dx, dy);
-          if (d < 140 && d > 0.1) {
-            const push = (1 - d / 140) * 90 * strength * dt;
-            p.x += (dx / d) * push;
-            p.y += (dy / d) * push;
-          }
-          if (d < 200) {
-            const near = (1 - d / 200) * strength;
-            alpha += near * 0.6;
-            r *= 1 + near * 0.8;
-          }
-        }
-        if (p.y < -4) p.y = h + 4;
-        if (p.y > h + 4) p.y = -4;
-        if (p.x < -4) p.x = w + 4;
-        if (p.x > w + 4) p.x = -4;
-        const tint = p.white ? "#FFFFFF" : color;
-        if (r > 1.1) {
-          ctx.fillStyle = rgba(tint, Math.min(1, alpha) * 0.12);
+      // 2. Subtle structured SAN accent wash
+      const wash = ctx.createLinearGradient(w, 0, w * 0.25, h * 0.9);
+      wash.addColorStop(0, rgba(color, 0.14 + voice * 0.12));
+      wash.addColorStop(0.55, rgba(color, 0.03));
+      wash.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = wash;
+      ctx.fillRect(0, 0, w, h);
+
+      // 3. Precision 24px blueprint grid
+      ctx.strokeStyle = "rgba(255,255,255,0.032)";
+      ctx.lineWidth = 0.75;
+      ctx.beginPath();
+      for (let gx = step; gx < w; gx += step) {
+        ctx.moveTo(gx, 0); ctx.lineTo(gx, h);
+      }
+      for (let gy = step; gy < h; gy += step) {
+        ctx.moveTo(0, gy); ctx.lineTo(w, gy);
+      }
+      ctx.stroke();
+
+      // 4. Interactive magnetic telemetry lens + sonar rings
+      if (pointer && strength > 0.01) {
+        const rad = ctx.createRadialGradient(pointer.x, pointer.y, 0, pointer.x, pointer.y, 170);
+        rad.addColorStop(0, rgba(color, 0.18 * strength));
+        rad.addColorStop(0.5, rgba(color, 0.04 * strength));
+        rad.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = rad;
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = rgba(color, 0.16 * strength);
+        ctx.lineWidth = 0.8;
+        for (const r0 of [34, 68]) {
           ctx.beginPath();
-          ctx.arc(p.x, p.y, r * 2.6, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.arc(pointer.x, pointer.y, r0 + Math.sin(t * 2.4) * 3, 0, Math.PI * 2);
+          ctx.stroke();
         }
-        ctx.fillStyle = rgba(tint, Math.min(1, alpha));
+      }
+
+      // Crosshair intersections
+      for (let gx = step; gx < w; gx += step) {
+        for (let gy = step; gy < h; gy += step) {
+          const major = (Math.round(gx / step) % 2 === 0) && (Math.round(gy / step) % 2 === 0);
+          let boost = 0;
+          if (pointer && strength > 0.01) {
+            const d = Math.hypot(gx - pointer.x, gy - pointer.y);
+            if (d < 150) boost = (1 - d / 150) * strength;
+          }
+          if (!major && boost <= 0.08) continue;
+          const arm = major ? 2.4 : 1.8;
+          ctx.strokeStyle = boost > 0.12 ? rgba(color, 0.18 + 0.55 * boost) : "rgba(255,255,255,0.075)";
+          ctx.lineWidth = 0.9;
+          ctx.beginPath();
+          ctx.moveTo(gx - arm, gy); ctx.lineTo(gx + arm, gy);
+          ctx.moveTo(gx, gy - arm); ctx.lineTo(gx, gy + arm);
+          ctx.stroke();
+        }
+      }
+
+      // 5. Dual live harmonic signal ribbons (react to voice level too!)
+      const horizonY = h - 12;
+      for (let waveIdx = 0; waveIdx < 2; waveIdx++) {
+        const isFront = waveIdx === 1;
+        const amp = (isFront ? 10 : 15) * (1 + voice * 0.9);
+        const freq = isFront ? 0.014 : 0.0095;
+        const speed = isFront ? 1.35 : -0.85;
+        const baseY = h * (isFront ? 0.72 : 0.62);
+        const samples = Math.max(24, Math.floor(w / 10));
         ctx.beginPath();
-        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        for (let i = 0; i <= samples; i++) {
+          const px = (i / samples) * w;
+          const fadeRight = Math.min(1, Math.max(0, (px / Math.max(1, w) - 0.12) / 0.45));
+          const wave = Math.sin(px * freq + t * speed) * amp + Math.cos(px * freq * 1.9 - t * speed * 0.7) * (amp * 0.35);
+          const py = baseY + wave * (0.35 + 0.65 * fadeRight);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        const strokeGrad = ctx.createLinearGradient(0, baseY, w, baseY);
+        strokeGrad.addColorStop(0, "rgba(0,0,0,0)");
+        strokeGrad.addColorStop(0.45, rgba(color, isFront ? 0.34 : 0.18));
+        strokeGrad.addColorStop(1, rgba(color, isFront ? 0.46 : 0.24));
+        ctx.strokeStyle = strokeGrad;
+        ctx.lineWidth = isFront ? 1.25 : 0.9;
+        ctx.stroke();
+
+        ctx.lineTo(w, h);
+        ctx.lineTo(0, h);
+        ctx.closePath();
+        const fillGrad = ctx.createLinearGradient(0, baseY - amp, 0, h);
+        fillGrad.addColorStop(0, rgba(color, isFront ? 0.11 : 0.06));
+        fillGrad.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = fillGrad;
         ctx.fill();
       }
+
+      // 6. Gliding data-packet pulses along horizontal grid tracks
+      const rows = Math.max(2, Math.floor(h / step));
+      for (const p of pulses) {
+        const py = p.row * step;
+        let boost = 1 + voice * 2.2;
+        if (pointer && strength > 0.01) {
+          const d = Math.hypot(p.x - pointer.x, py - pointer.y);
+          if (d < 140) boost += (1 - d / 140) * 1.4 * strength;
+        }
+        p.x += p.speed * boost * dt;
+        if (p.x - p.length > w + 24) {
+          p.x = -20 - Math.random() * 120;
+          p.row = 1 + Math.floor(Math.random() * Math.max(1, rows - 1));
+          p.speed = 28 + Math.random() * 46;
+          p.length = 18 + Math.random() * 28;
+          p.bright = Math.random() < 0.34;
+        }
+        if (py <= 4 || py >= h - 6) continue;
+        const tint = p.bright ? "#A7F3D0" : color;
+        const g = ctx.createLinearGradient(p.x - p.length, py, p.x, py);
+        g.addColorStop(0, "rgba(0,0,0,0)");
+        g.addColorStop(1, rgba(tint, p.bright ? 0.48 : 0.32));
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.roundRect(p.x - p.length, py - 0.75, p.length, 1.5, 0.75);
+        ctx.fill();
+        ctx.fillStyle = rgba(tint, p.bright ? 0.85 : 0.6);
+        ctx.beginPath();
+        ctx.arc(p.x, py, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 7. Illuminated stage horizon line + top sheen
+      const baseLine = ctx.createLinearGradient(16, horizonY, w - 16, horizonY);
+      baseLine.addColorStop(0, "rgba(0,0,0,0)");
+      baseLine.addColorStop(0.35, rgba(color, 0.28));
+      baseLine.addColorStop(0.75, rgba(color, 0.45));
+      baseLine.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.strokeStyle = baseLine;
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(16, horizonY); ctx.lineTo(w - 16, horizonY); ctx.stroke();
+
       ctx.restore();
     },
   });
@@ -321,7 +407,10 @@ class Walker {
   waving = 0;
 
   constructor(public spec: SandroidSpec) {
-    this.engine.bodyColor = hexToRGB(spec.color);
+    const upper = spec.color.toUpperCase();
+    const isSignatureJade = upper === "#34D399" || upper === "#10B981" || upper === "#F5F6F8";
+    this.engine.agentLook = !isSignatureJade;
+    this.engine.bodyColor = isSignatureJade ? null : hexToRGB(spec.color);
     this.engine.setState(spec.state ?? "idle", true);
     if (spec.outfit && spec.outfit !== "none") this.engine.setOutfit(spec.outfit, false);
   }
@@ -369,18 +458,21 @@ export function troupe(canvas: HTMLCanvasElement, cast: SandroidSpec[], width: n
         const hi = right - s / 2;
         if (w.spec.roams !== false) {
           if (Math.abs(w.target - w.x) < 1) {
+            w.engine.walkStride = Math.max(0, w.engine.walkStride - dt * 6);
             w.pause -= dt;
             if (w.pause <= 0) {
               w.target = lo + Math.random() * Math.max(1, hi - lo);
               w.pause = 1.5 + Math.random() * 3.5;
             }
           } else {
-            const step = Math.sign(w.target - w.x) * Math.min(Math.abs(w.target - w.x), 28 * dt);
+            const step = Math.sign(w.target - w.x) * Math.min(Math.abs(w.target - w.x), 34 * dt);
             w.x += step;
             w.dir = Math.sign(step) || w.dir;
-            // A little bounce in the walk.
-            if (w.hop === 0 && w.hopV === 0) w.hopV = 70;
+            w.engine.walkDir = w.dir;
+            w.engine.walkStride = Math.min(1, w.engine.walkStride + dt * 5.5);
           }
+        } else {
+          w.engine.walkStride = Math.max(0, w.engine.walkStride - dt * 6);
         }
         w.nextEvent -= dt;
         if (w.nextEvent <= 0) {
@@ -426,9 +518,12 @@ export function troupe(canvas: HTMLCanvasElement, cast: SandroidSpec[], width: n
 }
 
 /** One Sandroid alone (the sidebar's logo, an empty page). */
-export function liveSandroid(canvas: HTMLCanvasElement, color = "#F5F6F8", state: BotStateName = "idle") {
+export function liveSandroid(canvas: HTMLCanvasElement, color = "#34D399", state: BotStateName = "idle") {
   const engine = new BotEngine();
-  engine.bodyColor = hexToRGB(color);
+  const upper = color.toUpperCase();
+  const isSignatureJade = upper === "#34D399" || upper === "#10B981" || upper === "#F5F6F8";
+  engine.agentLook = !isSignatureJade;
+  engine.bodyColor = isSignatureJade ? null : hexToRGB(color);
   engine.setState(state, true);
   canvas.addEventListener("click", () => engine.slap());
   let mouse: { x: number; y: number } | null = null;
@@ -465,32 +560,32 @@ const m = (color: string, size: number, start: number, extra: Partial<SandroidSp
 });
 
 export const THEMES: Record<string, Theme> = {
-  dictation: { color: "#FB923C", cast: [m("#F5F6F8", 66, 0.2), m("#FB923C", 52, 0.65), m("#F472B6", 44, 0.95, { outfit: "bow" })] },
-  notes: { color: "#3B9EFF", cast: [m("#3B9EFF", 58, 0.1, { outfit: "roundGlasses" }), m("#34D399", 50, 0.5), m("#A78BFA", 46, 0.9)] },
-  insights: { color: "#34D399", cast: [m("#F7B32B", 62, 0.3, { outfit: "crown" }), m("#34D399", 48, 0.75), m("#F5F6F8", 40, 1)] },
-  dictionary: { color: "#A78BFA", cast: [m("#A78BFA", 60, 0.2, { outfit: "roundGlasses" }), m("#F5F6F8", 48, 0.8, { outfit: "beanie" })] },
-  snippets: { color: "#F7B32B", cast: [m("#F7B32B", 56, 0.15, { state: "working" }), m("#FB923C", 46, 0.6), m("#F5F6F8", 40, 0.95)] },
-  styles: { color: "#F472B6", cast: [m("#F472B6", 60, 0.25, { outfit: "sunglasses" }), m("#F5F6F8", 48, 0.7, { outfit: "bow" }), m("#22D3EE", 42, 1, { outfit: "partyHat" })] },
-  flowsettings: { color: "#8E939C", cast: [m("#F5F6F8", 56, 0.3), m("#8E939C", 46, 0.95, { state: "sleeping", roams: false })] },
-  room: { color: "#A78BFA", cast: [m("#A78BFA", 54, 0.35, { state: "sleeping", roams: false }), m("#F5F6F8", 46, 0.9)] },
-  general: { color: "#8E939C", cast: [m("#F5F6F8", 60, 0.4, { outfit: "scarf" }), m("#FB923C", 46, 0.85)] },
+  dictation: { color: "#10B981", cast: [m("#34D399", 74, 0.22), m("#22D3EE", 58, 0.64), m("#3B9EFF", 52, 0.92)] },
+  notes: { color: "#38BDF8", cast: [m("#34D399", 70, 0.16), m("#38BDF8", 58, 0.56, { outfit: "roundGlasses" }), m("#818CF8", 52, 0.9)] },
+  insights: { color: "#10B981", cast: [m("#34D399", 72, 0.28), m("#F59E0B", 56, 0.72, { outfit: "crown" }), m("#22D3EE", 50, 0.96)] },
+  dictionary: { color: "#14B8A6", cast: [m("#34D399", 70, 0.22), m("#14B8A6", 56, 0.78, { outfit: "roundGlasses" })] },
+  snippets: { color: "#F59E0B", cast: [m("#34D399", 70, 0.18, { state: "working" }), m("#F59E0B", 54, 0.62), m("#22D3EE", 50, 0.94)] },
+  styles: { color: "#14B8A6", cast: [m("#34D399", 70, 0.25), m("#22D3EE", 56, 0.7), m("#818CF8", 50, 0.96, { outfit: "partyHat" })] },
+  flowsettings: { color: "#10B981", cast: [m("#34D399", 70, 0.3), m("#64748B", 54, 0.9, { state: "sleeping", roams: false })] },
+  room: { color: "#10B981", cast: [m("#34D399", 70, 0.32, { state: "sleeping", roams: false }), m("#22D3EE", 54, 0.88)] },
+  general: { color: "#10B981", cast: [m("#34D399", 72, 0.36), m("#22D3EE", 54, 0.84)] },
   pills: {
-    color: "#F5A524",
-    cast: [m("#F5A524", 44, 0.05), m("#3B9EFF", 44, 0.3), m("#34D399", 44, 0.55), m("#E07950", 44, 0.8), m("#A78BFA", 44, 1)],
+    color: "#10B981",
+    cast: [m("#34D399", 62, 0.14), m("#38BDF8", 52, 0.45), m("#F59E0B", 50, 0.74), m("#818CF8", 48, 0.96)],
   },
   agents: {
-    color: "#3B9EFF",
-    cast: [m("#3B9EFF", 56, 0.1, { state: "working", roams: false }), m("#E07950", 50, 0.5, { state: "thinking", roams: false }), m("#34D399", 50, 0.9)],
+    color: "#38BDF8",
+    cast: [m("#34D399", 68, 0.15, { state: "working", roams: false }), m("#38BDF8", 56, 0.54, { state: "thinking", roams: false }), m("#14B8A6", 52, 0.9)],
   },
-  chat: { color: "#E07950", cast: [m("#E07950", 58, 0.3, { state: "thinking", roams: false }), m("#F5F6F8", 48, 0.85)] },
-  integrations: { color: "#7C5CFF", cast: [m("#7C5CFF", 54, 0.15), m("#22D3EE", 46, 0.55), m("#F7B32B", 42, 0.95)] },
-  phone: { color: "#3DDC84", cast: [m("#3DDC84", 56, 0.25), m("#F5F6F8", 46, 0.8, { outfit: "beanie" })] },
-  voice: { color: "#F97316", cast: [m("#F97316", 60, 0.3), m("#F5F6F8", 48, 0.85, { outfit: "roundGlasses" })] },
-  shortcuts: { color: "#6366F1", cast: [m("#6366F1", 56, 0.2, { outfit: "sunglasses" }), m("#F5F6F8", 46, 0.8)] },
-  mailOverview: { color: "#2F8CFF", cast: [m("#2F8CFF", 58, 0.2, { state: "working" }), m("#F5F6F8", 46, 0.7), m("#F5A524", 40, 1)] },
-  mailRules: { color: "#34D399", cast: [m("#34D399", 56, 0.3, { outfit: "roundGlasses" }), m("#8E939C", 46, 0.85)] },
-  mailBanned: { color: "#FF453A", cast: [m("#FF453A", 54, 0.25, { outfit: "sunglasses" }), m("#F5F6F8", 44, 0.8, { state: "sleeping", roams: false })] },
-  mailVIP: { color: "#F5A524", cast: [m("#F5A524", 60, 0.3, { outfit: "crown" }), m("#2F8CFF", 46, 0.85)] },
+  chat: { color: "#10B981", cast: [m("#34D399", 72, 0.3, { state: "thinking", roams: false }), m("#22D3EE", 56, 0.84)] },
+  integrations: { color: "#14B8A6", cast: [m("#34D399", 68, 0.18), m("#22D3EE", 56, 0.56), m("#F59E0B", 50, 0.94)] },
+  phone: { color: "#10B981", cast: [m("#34D399", 70, 0.25), m("#22D3EE", 54, 0.82)] },
+  voice: { color: "#10B981", cast: [m("#34D399", 72, 0.3), m("#22D3EE", 56, 0.84)] },
+  shortcuts: { color: "#38BDF8", cast: [m("#34D399", 68, 0.22), m("#818CF8", 56, 0.8)] },
+  mailOverview: { color: "#38BDF8", cast: [m("#34D399", 70, 0.2, { state: "working" }), m("#38BDF8", 56, 0.68), m("#F59E0B", 50, 0.96)] },
+  mailRules: { color: "#10B981", cast: [m("#34D399", 68, 0.3), m("#14B8A6", 54, 0.84)] },
+  mailBanned: { color: "#F87171", cast: [m("#F87171", 66, 0.26), m("#34D399", 54, 0.8, { state: "sleeping", roams: false })] },
+  mailVIP: { color: "#F59E0B", cast: [m("#34D399", 70, 0.28), m("#F59E0B", 56, 0.82)] },
 };
 
 /** The band itself: title, line, actions, and the SanBots. */
@@ -544,7 +639,7 @@ export function glowCard(color: string, ...content: (HTMLElement | string)[]): H
 }
 
 /** An empty page: a Sandroid asleep, and a line. */
-export function emptyState(text: string, state: BotStateName = "sleeping", color = "#F5F6F8"): HTMLElement {
+export function emptyState(text: string, state: BotStateName = "sleeping", color = "#34D399"): HTMLElement {
   const el = document.createElement("div");
   el.className = "hub-empty";
   const canvas = document.createElement("canvas");

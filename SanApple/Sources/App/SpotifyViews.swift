@@ -23,7 +23,7 @@ struct SpotifyPill: View {
 
             // Visual fills
             Capsule()
-                .fill(isHovered ? Color(hex: task.color).opacity(0.18) : Color(hex: "#0E0F11"))
+                .fill(isHovered ? Color(hex: task.color).opacity(0.18) : SanTokens.surfaceElevated)
                 .allowsHitTesting(false)
             Capsule()
                 .stroke(Color(hex: task.color).opacity(isHovered ? 0.55 : 0.14), lineWidth: 1)
@@ -170,7 +170,7 @@ struct SpotifyCardView: View {
                         Circle().fill(Color(hex: "#F5F6F8"))
                         Image(systemName: controller.isPlaying ? "pause.fill" : "play.fill")
                             .font(.system(size: 8.5, weight: .bold))
-                            .foregroundColor(Color(hex: "#0E0F11"))
+                            .foregroundColor(SanTokens.surfaceElevated)
                             .offset(x: controller.isPlaying ? 0 : 1)
                     }
                     .frame(width: 20, height: 20)

@@ -82,7 +82,7 @@ struct SystemMonitorIslandView: View {
                                         .frame(width: 24, height: 24)
                                 }
                                 .buttonStyle(.plain)
-                                .foregroundStyle(Color(hex: "#FB923C"))
+                                .foregroundStyle(SanTokens.danger)
                                 .disabled(!SystemMonitorProcessControl.canForceQuit(process))
                                 .help("Force Quit")
                                 .accessibilityLabel("Force Quit \(process.name), PID \(process.pid)")
@@ -187,7 +187,7 @@ struct SystemMonitorIslandView: View {
                 if let symbol {
                     Image(systemName: symbol)
                         .font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(Color(hex: "#FB923C"))
+                        .foregroundStyle(SanTokens.amber)
                         .accessibilityHidden(true)
                 }
             }

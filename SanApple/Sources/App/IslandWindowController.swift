@@ -126,6 +126,7 @@ final class IslandWindowController: NSWindowController {
             .environmentObject(AppState.shared)
             .environment(\.layoutDirection, .leftToRight)
             .modifier(AppReviewAsker()))
+        hosting.sizingOptions = []
         hosting.frame = NSRect(origin: .zero, size: contentSize)
         hosting.autoresizingMask = [.width, .height]
 
@@ -439,11 +440,11 @@ final class IslandWindowController: NSWindowController {
     // pointer is near the island; 8 Hz (with timer tolerance) while it is hidden and the pointer
     // is elsewhere, so a hidden island costs next to nothing (CLAUDE.md: 0 % CPU when hidden).
 
-    private static let fastPoll: TimeInterval = 1.0 / 60.0
+    private static let fastPoll: TimeInterval = 1.0 / 30.0
     /// Sandroid held by the pointer: 120 Hz, so he glides on a ProMotion screen.
     private static let dragPoll: TimeInterval = 1.0 / 120.0
-    private static let nearPoll: TimeInterval = 1.0 / 20.0
-    private static let idlePoll: TimeInterval = 1.0 / 8.0
+    private static let nearPoll: TimeInterval = 1.0 / 15.0
+    private static let idlePoll: TimeInterval = 1.0 / 5.0
     private var pollInterval: TimeInterval = 0
 
     /// Screen asleep or locked: nothing to hover, the poll stops entirely.
@@ -458,8 +459,8 @@ final class IslandWindowController: NSWindowController {
             // Scheduled on the main run loop: already on the main actor, no Task per tick.
             MainActor.assumeIsolated { self?.pollFrame() }
         }
-        // A few ms of slack lets macOS group our wakeups with others; hover is unaffected.
-        timer.tolerance = interval == Self.idlePoll ? 0.04 : interval == Self.nearPoll ? 0.01 : 0.004
+        // Timer coalescing slack lets macOS batch our wakeups with others; hover is unaffected.
+        timer.tolerance = interval == Self.idlePoll ? 0.06 : interval == Self.nearPoll ? 0.015 : 0.005
         RunLoop.main.add(timer, forMode: .common)
         frameTimer = timer
     }
@@ -2300,22 +2301,34 @@ func islandSize(mode: IslandMode, view: IslandView,
         #endif
         return (nw + extra, nh)
     case .expanded:
+        let heldOpen = AppState.shared.pendingApproval != nil || AppState.shared.voiceMailDraft != nil
+        let avoidsNotch = AppState.shared.hasNotch && !corner
+        func extraRail(_ w: CGFloat) -> CGFloat {
+            if view == .greeting || view == .confused { return 0 }
+            let hasOverflow = AppState.shared.headerMenu.hasHeaderOverflow(
+                islandWidth: w, notchWidth: nw, avoidsNotch: avoidsNotch, heldOpen: heldOpen, state: AppState.shared
+            )
+            return hasOverflow ? 28 : 0
+        }
         if AppState.shared.islandEnlarged {
             let frame = IslandWindowController.currentScreen?.visibleFrame
-            return (min(900, max(1, (frame?.width ?? 980) - 2 * IslandPlacement.margin)),
-                    min(500, max(1, (frame?.height ?? 560) - 2 * IslandPlacement.margin)))
+            let w = min(900, max(1, (frame?.width ?? 980) - 2 * IslandPlacement.margin))
+            let h = min(500, max(1, (frame?.height ?? 560) - 2 * IslandPlacement.margin))
+            return (w, h)
         }
         if corner && view == .overview {
             let s = MailLayout.detailHeight != nil ? IslandPlacement.homeReadingSize : IslandPlacement.homeSize
-            return (s.width, s.height)
+            return (s.width, s.height + extraRail(s.width))
         }
         let layout = IslandConst.viewLayouts[view] ?? ViewLayout(height: 160, botX: 68, botY: nil, botDiameter: 58, agentMode: .none)
+        let w = IslandConst.expandedWidth
+        let rail = extraRail(w)
         if view == .question, let h = QuestionLayout.height {
-            return (IslandConst.expandedWidth, h)
+            return (w, h + rail)
         }
         if view == .overview, let h = MailLayout.detailHeight {
-            return (IslandConst.expandedWidth, h)
+            return (w, h + rail)
         }
-        return (IslandConst.expandedWidth, layout.height)
+        return (w, layout.height + rail)
     }
 }

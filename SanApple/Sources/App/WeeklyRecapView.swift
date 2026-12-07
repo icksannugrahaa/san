@@ -137,7 +137,7 @@ private struct RecapSharePanelView: View {
                         .shadow(color: .black.opacity(0.3), radius: 12, y: 4)
                 } else {
                     RoundedRectangle(cornerRadius: 12)
-                        .fill(Color(hex: "#141518"))
+                        .fill(SanTokens.surface)
                         .overlay(ProgressView())
                 }
             }

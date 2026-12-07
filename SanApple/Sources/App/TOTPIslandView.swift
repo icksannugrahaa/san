@@ -162,8 +162,9 @@ struct TOTPIslandView: View {
                 }
             }
             .padding(2)
-            .background(Color.white.opacity(0.07))
-            .clipShape(RoundedRectangle(cornerRadius: 7))
+            .background(SanTokens.surfaceElevated)
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(SanTokens.border, lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 
             Spacer(minLength: 4)
 
@@ -176,12 +177,12 @@ struct TOTPIslandView: View {
                     }
                 } label: {
                     Label(showingAddForm ? "Close" : "Add 2FA", systemImage: showingAddForm ? "xmark" : "plus")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(Color(hex: "#F5F6F8"))
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(showingAddForm ? SanTokens.textPrimary : SanTokens.onAccent)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 4)
-                        .background(Color.white.opacity(0.09))
-                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                        .background(showingAddForm ? SanTokens.surfaceElevated : SanTokens.accent)
+                        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                 }
                 .buttonStyle(.plain)
             }
@@ -192,11 +193,11 @@ struct TOTPIslandView: View {
         Button(action: action) {
             Text(title)
                 .font(.system(size: 10.5, weight: isSelected ? .semibold : .medium))
-                .foregroundStyle(isSelected ? Color(hex: "#F5F6F8") : Color(hex: "#9AA0AA"))
+                .foregroundStyle(isSelected ? SanTokens.onAccent : SanTokens.textSecondary)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 3.5)
-                .background(isSelected ? Color.white.opacity(0.16) : Color.clear)
-                .clipShape(RoundedRectangle(cornerRadius: 5))
+                .background(isSelected ? SanTokens.accent : Color.clear)
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
         }
         .buttonStyle(.plain)
     }
@@ -217,7 +218,7 @@ struct TOTPIslandView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "key.fill")
                         .font(.system(size: 10))
-                        .foregroundStyle(inputFocused ? Color(hex: "#60A5FA") : Color(hex: "#8E939C"))
+                        .foregroundStyle(inputFocused ? SanTokens.accentBright : SanTokens.textSecondary)
 
                     TextField("Enter or paste 2FA / TOTP secret or otpauth://…", text: $secretInput, axis: .vertical)
                         .textFieldStyle(.plain)

@@ -15,12 +15,42 @@ struct BotCanvasView: View {
     // One engine per view instance (main bot)
     @StateObject private var engine = BotEngine()
 
+    private static let dancingStates: Set<BotState> = [.idle, .working, .thinking, .searching, .finished]
+
+    private var isDancingNow: Bool {
+        #if !APPSTORE
+        let active = state.activeIntegrations
+        let music = state.musicPlaying && active.contains("integration_music")
+        let spotify = SpotifyController.shared.isPlaying && active.contains(SpotifyController.pillId)
+        guard music || spotify else { return false }
+        guard Self.dancingStates.contains(state.effectiveState) else { return false }
+        if state.mode == .compact { return true }
+        guard state.mode == .expanded && state.view == .overview else { return false }
+        return (music && state.focusId == "integration_music")
+            || (spotify && state.focusId == SpotifyController.pillId)
+        #else
+        return false
+        #endif
+    }
+
+    private var isActiveMotion: Bool {
+        let s = state.effectiveState
+        let calm = (s == .idle || s == .sleeping)
+        #if !APPSTORE
+        let voice = state.voiceActive || state.view == .listening
+        #else
+        let voice = false
+        #endif
+        return !calm || isDancingNow || voice || state.view == .wardrobe || state.view == .upload || state.view == .uploading
+    }
+
     var body: some View {
-        // 60 fps while the island is open, 30 folded in the notch (#1116: at the display rate a
-        // ProMotion Mac redrew him 120 times a second, 35-60 % CPU and as much in WindowServer,
-        // even folded). Each drawn frame runs the engine steps of the display frames it skipped,
-        // so Sandroid moves at the same pace on every screen.
-        let fps = SandroidFrameClock.fps(open: state.mode == .expanded)
+        // Adaptive FPS (all clean divisors of 60 Hz so Sandroid moves at the exact same speed):
+        // - Folded & calm: 12 fps (saves ~60–75% GPU/RenderBox CPU in Compact Wing)
+        // - Folded & active (working/dancing/voice): 20 fps
+        // - Expanded & calm: 30 fps
+        // - Expanded & active (working/dancing/wardrobe/voice): 60 fps
+        let fps = SandroidFrameClock.fps(open: state.mode == .expanded, active: isActiveMotion)
         TimelineView(.animation(minimumInterval: SandroidFrameClock.interval(fps: fps),
                                 paused: state.mode == .hidden || paused)) { timeline in
             // The Canvas must capture the frame's date: a closure that doesn't change from
@@ -68,24 +98,7 @@ struct BotCanvasView: View {
                     : nil
                 #endif
 
-                // Compute shouldDance per-frame (no observer lag)
-                let dancing: Bool = {
-                    #if !APPSTORE
-                    let active = AppState.shared.activeIntegrations
-                    let music = AppState.shared.musicPlaying && active.contains("integration_music")
-                    let spotify = SpotifyController.shared.isPlaying && active.contains(SpotifyController.pillId)
-                    guard music || spotify else { return false }
-                    let allowed: Set<BotState> = [.idle, .working, .thinking, .searching, .finished]
-                    guard allowed.contains(state.effectiveState) else { return false }
-                    if state.mode == .compact { return true }
-                    guard state.mode == .expanded && state.view == .overview else { return false }
-                    return (music && state.focusId == "integration_music")
-                        || (spotify && state.focusId == SpotifyController.pillId)
-                    #else
-                    return false
-                    #endif
-                }()
-                engine.setDancing(dancing)
+                engine.setDancing(isDancingNow)
                 let isWardrobe = state.mode == .expanded && state.view == .wardrobe
                 let isFocusMain = state.focusId == state.mainPillId || state.focusId == nil
                 let showOutfit = isFocusMain || state.mode != .expanded || isWardrobe
@@ -338,18 +351,24 @@ struct MiniBotCanvasView: View {
 enum SandroidFrameClock {
     /// The rate the engine is tuned to.
     static let engineFPS: Double = 60
-    /// The mini SanBots (pills, compact island, corner).
-    static let miniFPS: Double = 30
+    /// The mini SanBots (pills, compact island, corner) — 15 fps (clean 4× divisor of 60 Hz).
+    static let miniFPS: Double = 15
+    /// Hub / Settings backdrops and walking troupe — 20 fps (clean 3× divisor of 60 Hz).
+    static let hubFPS: Double = 20
 
-    /// The main Sandroid: 60 while the island is open, 30 folded in the notch.
-    static func fps(open: Bool) -> Double { open ? 60 : 30 }
+    /// Adaptive main Sandroid FPS (all exact divisors of 60 Hz so motion pace is identical):
+    /// Folded calm: 12 fps, folded active: 20 fps, expanded calm: 30 fps, expanded active: 60 fps.
+    static func fps(open: Bool, active: Bool = true) -> Double {
+        if open { return active ? 60 : 30 }
+        return active ? 20 : 12
+    }
 
     /// minimumInterval for a target rate, 10 % short: display frames come every 16.6 ms
     /// with jitter, and an interval of exactly 1/60 s skipped every other one (30 fps on a
     /// 60 Hz screen). 60 on a 60 Hz screen draws every frame; on ProMotion, one in two.
     static func interval(fps: Double) -> TimeInterval { 0.9 / fps }
 
-    /// Engine steps for one frame drawn at `fps`: 1 at 60, 2 at 30.
+    /// Engine steps for one frame drawn at `fps`: 1 at 60, 2 at 30, 3 at 20, 4 at 15, 5 at 12.
     static func steps(fps: Double) -> Int { max(1, Int((engineFPS / fps).rounded())) }
 
     static func advance(_ engine: BotEngine, fps: Double = 60) {

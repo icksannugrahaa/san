@@ -3,22 +3,22 @@
    look as the Mac's SAN window (FlowHub.swift). */
 
 :root {
-  --hub-panel: #0e0f11;
-  --hub-card: #18191c;
-  --hub-field: #1f2024;
-  --hub-line: rgba(255, 255, 255, 0.07);
-  --hub-text: #f5f6f8;
-  --hub-body: #e1e3e6;
-  --hub-secondary: #8e939c;
-  --hub-muted: #6b7079;
-  --hub-accent: #fb923c;
-  --hub-on-accent: #170c04;
+  --hub-panel: #12171e;
+  --hub-card: #1a212b;
+  --hub-field: #222b38;
+  --hub-line: rgba(39, 49, 64, 0.85);
+  --hub-text: #f1f5f9;
+  --hub-body: #e2e8f0;
+  --hub-secondary: #94a3b8;
+  --hub-muted: #64748b;
+  --hub-accent: #10b981;
+  --hub-on-accent: #04130d;
   --hub-green: #34d399;
-  --hub-red: #ff453a;
+  --hub-red: #f87171;
 }
 
 body.hub-window {
-  background: #000;
+  background: #0b0e12;
   color: var(--hub-text);
   font: 400 13px/1.45 var(--font);
   -webkit-font-smoothing: antialiased;
