@@ -33,6 +33,7 @@ struct IslandViewContent: View {
         case .cleanStorage: CleanStorageIslandView(state: state)
         case .clips: ClipsIslandView(state: state)
         case .totp: TOTPIslandView(state: state)
+        case .tempMail: TempMailIslandView(state: state)
         case .devTools: DevToolsIslandView(state: state)
         case .passwords: PasswordsIslandView(state: state)
         case .phone: PhoneIslandView(state: state)
@@ -4346,6 +4347,7 @@ struct EnlargedHomeQuickGrid: View {
     @ObservedObject private var keeper = ClipKeeper.shared
     @ObservedObject private var shelf = FileShelfStore.shared
     @ObservedObject private var phone = PhoneBridgeStore.shared
+    @ObservedObject private var tempMail = TempMailStore.shared
     #endif
 
     private let columns = [
@@ -4358,6 +4360,7 @@ struct EnlargedHomeQuickGrid: View {
     var body: some View {
         let items: [(HeaderMenuItem, String)] = [
             (.totp, "Generate & Saved"),
+            (.tempMail, tempMailSub),
             (.clips, clipsSub),
             (.upload, shelfSub),
             (.cleanStorage, "Explorer & Sweeps"),
@@ -4404,6 +4407,18 @@ struct EnlargedHomeQuickGrid: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private var tempMailSub: String {
+        #if !APPSTORE
+        if let active = tempMail.activeMailbox {
+            let count = tempMail.messages.count
+            return count > 0 ? "\(count) msg · \(active.provider.shortBadge)" : active.provider.displayName
+        }
+        return "Disposable inbox"
+        #else
+        return "Disposable inbox"
+        #endif
     }
 
     private var clipsSub: String {

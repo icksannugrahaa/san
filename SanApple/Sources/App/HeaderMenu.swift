@@ -27,6 +27,7 @@ enum HeaderMenuItem: String, CaseIterable, Identifiable, Codable, Sendable {
     case cleanStorage
     case clips
     case totp
+    case tempMail
     case devTools
     case passwords
     case phone
@@ -41,7 +42,7 @@ enum HeaderMenuItem: String, CaseIterable, Identifiable, Codable, Sendable {
 
     var defaultSide: HeaderMenuSide {
         switch self {
-        case .overview, .prompt, .systemMonitor, .cleanStorage, .clips, .totp, .devTools, .launch:
+        case .overview, .prompt, .systemMonitor, .cleanStorage, .clips, .totp, .tempMail, .devTools, .launch:
             return .left
         case .passwords, .phone, .claudePlan, .upload, .settings, .sound, .enlarge:
             return .right
@@ -56,6 +57,7 @@ enum HeaderMenuItem: String, CaseIterable, Identifiable, Codable, Sendable {
         case .cleanStorage: "Clean Storage"
         case .clips: "Copies"
         case .totp: "2FA / TOTP"
+        case .tempMail: "Temp Mail"
         case .devTools: "Dev Tools"
         case .passwords: "Passwords"
         case .phone: "Android Phone"
@@ -76,6 +78,7 @@ enum HeaderMenuItem: String, CaseIterable, Identifiable, Codable, Sendable {
         case .cleanStorage: "Disk & dev sweeper"
         case .clips: "Recent & kept clipboard"
         case .totp: "Live 30s 2FA codes"
+        case .tempMail: "Disposable inbox & OTP"
         case .devTools: "JSON, Timestamp & Color"
         case .passwords: "Generator & Keychain vault"
         case .phone: "Notifications & Screen mirror"
@@ -96,6 +99,7 @@ enum HeaderMenuItem: String, CaseIterable, Identifiable, Codable, Sendable {
         case .cleanStorage: "externaldrive"
         case .clips: "doc.on.clipboard"
         case .totp: "lock.shield"
+        case .tempMail: "envelope.badge"
         case .devTools: "wrench.and.screwdriver"
         case .passwords: "key.fill"
         case .phone: "iphone"
@@ -119,12 +123,13 @@ enum HeaderMenuItem: String, CaseIterable, Identifiable, Codable, Sendable {
         case .cleanStorage: return .cleanStorage
         case .clips: return .clips
         case .totp: return .totp
+        case .tempMail: return .tempMail
         case .devTools: return .devTools
         case .passwords: return .passwords
         case .phone: return .phone
         case .launch: return .launch
         #else
-        case .systemMonitor, .cleanStorage, .clips, .totp, .devTools, .passwords, .phone, .launch: return nil
+        case .systemMonitor, .cleanStorage, .clips, .totp, .tempMail, .devTools, .passwords, .phone, .launch: return nil
         #endif
         case .claudePlan, .sound, .enlarge: return nil
         }
@@ -141,7 +146,7 @@ enum HeaderMenuItem: String, CaseIterable, Identifiable, Codable, Sendable {
             #else
             return false
             #endif
-        case .cleanStorage, .clips, .totp, .devTools, .passwords, .phone, .launch:
+        case .cleanStorage, .clips, .totp, .tempMail, .devTools, .passwords, .phone, .launch:
             #if !APPSTORE
             return true
             #else
@@ -204,6 +209,10 @@ enum HeaderMenuItem: String, CaseIterable, Identifiable, Codable, Sendable {
         case .totp:
             #if !APPSTORE
             withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { state.view = .totp }
+            #endif
+        case .tempMail:
+            #if !APPSTORE
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { state.view = .tempMail }
             #endif
         case .devTools:
             #if !APPSTORE
