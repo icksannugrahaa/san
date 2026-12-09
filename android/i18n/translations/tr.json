@@ -1,6 +1,6 @@
 {
   "strings": {
-    "app_name": "Android için SAN",
+    "app_name": "SAN",
     "about_credit": "Android için SAN, Rhytam Biswas tarafından geliştirildi. Icksan Nugraha'nin SAN projesinin bir parçasıdır.",
     "about_repo": "github.com/icksannugrahaa/san",
     "licences_title": "Lisanslar",
@@ -395,7 +395,7 @@
     "lost_unreachable": "Telefon bilgisayara ulaşamıyor. Bilgisayarda SAN kapalı, telefon bağlantısı devre dışı veya bilgisayar başka bir ağda olabilir.",
     "lost_head": "Bağlantı %1$s önce kesildi, yeniden bağlanılıyor",
     "lost_tries": "(%1$d deneme)",
-    "battery_step_samsung_1": "Ayarlar > Uygulamalar > Android için SAN > Pil bölümünü aç ve Kısıtlanmamış seçeneğini seç.",
+    "battery_step_samsung_1": "Ayarlar > Uygulamalar > SAN > Pil bölümünü aç ve Kısıtlanmamış seçeneğini seç.",
     "battery_step_samsung_2": "Ardından Ayarlar > Pil > Arka plan kullanım sınırları bölümünde SAN'nun Uyku modundaki uygulamalar veya Derin uyku modundaki uygulamalar arasında olmadığından emin ol (Asla uyumayan uygulamalar listesine ekle).",
     "battery_step_generic": "Uygulamanın pil ayarını aç ve Kısıtlanmamış (veya Optimize etme) seçeneğini seç.",
     "tool_action_other": "bir işlem yapma",

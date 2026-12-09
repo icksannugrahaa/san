@@ -1,6 +1,6 @@
 {
   "strings": {
-    "app_name": "SAN pour Android",
+    "app_name": "SAN",
     "about_credit": "SAN pour Android, par Rhytam Biswas. Fait partie de SAN par Icksan Nugraha.",
     "about_repo": "github.com/icksannugrahaa/san",
     "licences_title": "Licences",
@@ -395,7 +395,7 @@
     "lost_unreachable": "Le téléphone ne peut pas joindre l'ordinateur. SAN y est peut-être fermé, son lien téléphone peut être désactivé, ou il est sur un autre réseau.",
     "lost_head": "Connexion perdue il y a %1$s, reconnexion en cours",
     "lost_tries": "(%1$d essais)",
-    "battery_step_samsung_1": "Ouvre Réglages > Applications > SAN pour Android > Batterie et choisis Sans restriction.",
+    "battery_step_samsung_1": "Ouvre Réglages > Applications > SAN > Batterie et choisis Sans restriction.",
     "battery_step_samsung_2": "Puis Réglages > Batterie > Limites d'utilisation en arrière-plan : vérifie que SAN n'est pas dans Applications en veille ou Applications en veille profonde (ajoute-le à Applications jamais en veille).",
     "battery_step_generic": "Ouvre le réglage de batterie de l'app et choisis Sans restriction (ou Ne pas optimiser).",
     "tool_action_other": "faire quelque chose",

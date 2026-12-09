@@ -1,6 +1,6 @@
 {
   "strings": {
-    "app_name": "SAN for Android",
+    "app_name": "SAN",
     "about_credit": "Android 版 SAN は Rhytam Biswas が開発しています。Icksan Nugraha による SAN の一部です。",
     "about_repo": "github.com/icksannugrahaa/san",
     "licences_title": "ライセンス",
@@ -395,7 +395,7 @@
     "lost_unreachable": "スマートフォンからコンピューターに接続できません。SAN が閉じているか、スマートフォンとの接続が無効か、別のネットワークに接続されている可能性があります。",
     "lost_head": "%1$s前に接続が切れました。再接続中",
     "lost_tries": "（%1$d 回試行）",
-    "battery_step_samsung_1": "「設定」>「アプリ」>「SAN for Android」>「バッテリー」を開き、「制限なし」を選択してください。",
+    "battery_step_samsung_1": "「設定」>「アプリ」>「SAN」>「バッテリー」を開き、「制限なし」を選択してください。",
     "battery_step_samsung_2": "次に「設定」>「バッテリー」>「バックグラウンドでの使用を制限」で、SAN が「スリープ中のアプリ」や「ディープスリープ中のアプリ」に含まれていないことを確認し、「自動的にスリープしないアプリ」に追加してください。",
     "battery_step_generic": "アプリのバッテリー設定を開き、「制限なし」または「最適化しない」を選択してください。",
     "tool_action_other": "操作する",

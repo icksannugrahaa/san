@@ -1,6 +1,6 @@
 {
   "strings": {
-    "app_name": "SAN für Android",
+    "app_name": "SAN",
     "about_credit": "SAN für Android von Rhytam Biswas. Teil von SAN von Icksan Nugraha.",
     "about_repo": "github.com/icksannugrahaa/san",
     "licences_title": "Lizenzen",
@@ -395,7 +395,7 @@
     "lost_unreachable": "Das Telefon kann den Computer nicht erreichen. SAN ist dort möglicherweise geschlossen, die Telefonverbindung ist deaktiviert oder der Computer ist in einem anderen Netzwerk.",
     "lost_head": "Verbindung vor %1$s unterbrochen, wird wiederhergestellt",
     "lost_tries": "(%1$d Versuche)",
-    "battery_step_samsung_1": "Öffne Einstellungen > Apps > SAN für Android > Akku und wähle „Uneingeschränkt“.",
+    "battery_step_samsung_1": "Öffne Einstellungen > Apps > SAN > Akku und wähle „Uneingeschränkt“.",
     "battery_step_samsung_2": "Öffne dann Einstellungen > Akku > Grenzen der Hintergrundnutzung. Stelle sicher, dass SAN nicht unter „Apps im Standby“ oder „Apps im tiefen Standby“ steht (füge es zu „Apps, die nie im Standby sind“ hinzu).",
     "battery_step_generic": "Öffne die Akkueinstellung der App und wähle „Uneingeschränkt“ oder „Nicht optimieren“.",
     "tool_action_other": "etwas tun",
