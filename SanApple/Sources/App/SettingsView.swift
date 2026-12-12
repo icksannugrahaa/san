@@ -1368,7 +1368,9 @@ struct SettingsView: View {
                 #endif
 
                 if usesCustomEndpoint {
+                    #if !APPSTORE
                     customEndpointFields
+                    #endif
                 } else {
                     SecureField(String(localized: "chat.api-key.claude"), text: $apiKey)
                         .textFieldStyle(.roundedBorder)
