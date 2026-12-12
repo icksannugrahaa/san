@@ -2431,7 +2431,9 @@ struct IntegrationCardView: View {
                 .transition(.opacity)
             #endif
         } else if task.id == PillCatalog.systemMonitorPillId {
+            #if !APPSTORE
             SystemMonitorPillSummaryView()
+            #endif
         } else if agentSessionActive {
             // Active session view — reuse overview layout
             VStack(alignment: .leading, spacing: 0) {
