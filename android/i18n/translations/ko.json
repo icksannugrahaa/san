@@ -493,7 +493,18 @@
     "history_export": "텍스트로 내보내기",
     "history_export_header": "SAN · 최근 결정",
     "mute_agents": "에이전트 알림 음소거",
-    "mute_agents_hint": "선택한 에이전트의 완료, 실패, 한도 알림을 음소거해요. 요청과 질문은 항상 전달돼요."
+    "mute_agents_hint": "선택한 에이전트의 완료, 실패, 한도 알림을 음소거해요. 요청과 질문은 항상 전달돼요.",
+    "translate_title": "번역",
+    "translate_to": "번역할 언어",
+    "translate_input": "번역할 텍스트",
+    "translate_placeholder": "텍스트를 입력하거나 붙여넣으세요…",
+    "translate_action": "번역",
+    "translate_result": "번역 결과",
+    "translate_empty": "번역이 여기에 표시됩니다.",
+    "translate_busy": "번역 중…",
+    "translate_copy": "복사",
+    "translate_clear": "지우기",
+    "translate_ref_empty": "번역할 내용을 입력하세요."
   },
   "plurals": {
     "widget_n_waiting": {

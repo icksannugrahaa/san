@@ -495,6 +495,17 @@
     <string name="history_export_header">SAN · son kararlar</string>
     <string name="mute_agents">Bir ajanın bildirimlerini sessize al</string>
     <string name="mute_agents_hint">Seçtiğin ajanların tamamlanma, başarısızlık ve sınır bildirimleri sessiz kalır. İstekler ve sorular her zaman iletilir.</string>
+    <string name="translate_title">Çevir</string>
+    <string name="translate_to">Şuna çevir</string>
+    <string name="translate_input">Çevrilecek metin</string>
+    <string name="translate_placeholder">Metni yazın veya yapıştırın…</string>
+    <string name="translate_action">Çevir</string>
+    <string name="translate_result">Çeviri</string>
+    <string name="translate_empty">Çeviri burada görünür.</string>
+    <string name="translate_busy">Çevriliyor…</string>
+    <string name="translate_copy">Kopyala</string>
+    <string name="translate_clear">Temizle</string>
+    <string name="translate_ref_empty">Çevirmek için bir şey yazın.</string>
     <plurals name="widget_n_waiting">
         <item quantity="one">%1$d öğe bekliyor</item>
         <item quantity="other">%1$d öğe bekliyor</item>

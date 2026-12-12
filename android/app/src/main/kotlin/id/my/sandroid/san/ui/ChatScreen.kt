@@ -83,7 +83,7 @@ import id.my.sandroid.san.link.Protocol
 
 /** The words for a code the computer (or this app) gives when an answer did not complete. */
 @Composable
-private fun reasonText(code: String?): String = stringResource(
+internal fun reasonText(code: String?): String = stringResource(
     when (ChatReasons.key(code)) {
         "off" -> R.string.chat_err_off
         "not_allowed" -> R.string.chat_err_not_allowed
@@ -152,7 +152,7 @@ private fun ChatEmpty(state: ChatTabState, onHome: () -> Unit, onSettings: () ->
  * API key is used on the computer; this screen only ever has text.
  */
 @Composable
-fun ChatScreen(model: AppModel, onHome: () -> Unit, onSettings: () -> Unit) {
+fun ChatScreen(model: AppModel, onHome: () -> Unit, onSettings: () -> Unit, onTranslate: () -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
     var refusal by remember { mutableStateOf<ChatSession.Refusal?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
@@ -187,12 +187,20 @@ fun ChatScreen(model: AppModel, onHome: () -> Unit, onSettings: () -> Unit) {
         ScreenTitle(
             stringResource(R.string.chat_title), null,
             trailing = {
-                if (messages.isNotEmpty()) {
+                Row {
                     Text(
-                        stringResource(R.string.chat_clear),
-                        Modifier.heightIn(min = Spacing.MIN_TOUCH.dp).clickable(role = Role.Button) { confirmClear = true }.padding(horizontal = 12.dp, vertical = 14.dp),
+                        stringResource(R.string.translate_title),
+                        Modifier.heightIn(min = Spacing.MIN_TOUCH.dp).clickable(role = Role.Button) { onTranslate() }
+                            .padding(horizontal = 12.dp, vertical = 14.dp),
                         style = TypeScale.LABEL.style(tokens().textDim.c()), maxLines = 1,
                     )
+                    if (messages.isNotEmpty()) {
+                        Text(
+                            stringResource(R.string.chat_clear),
+                            Modifier.heightIn(min = Spacing.MIN_TOUCH.dp).clickable(role = Role.Button) { confirmClear = true }.padding(horizontal = 12.dp, vertical = 14.dp),
+                            style = TypeScale.LABEL.style(tokens().textDim.c()), maxLines = 1,
+                        )
+                    }
                 }
             },
         )

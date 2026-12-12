@@ -493,7 +493,18 @@
     "history_export": "टेक्स्ट के रूप में निर्यात करें",
     "history_export_header": "SAN · हाल के निर्णय",
     "mute_agents": "किसी एजेंट की सूचनाएँ म्यूट करें",
-    "mute_agents_hint": "आपके चुने एजेंटों की पूरा होने, विफल होने और सीमा की सूचनाएँ शांत रहती हैं। अनुरोध और प्रश्न हमेशा पहुँचते हैं।"
+    "mute_agents_hint": "आपके चुने एजेंटों की पूरा होने, विफल होने और सीमा की सूचनाएँ शांत रहती हैं। अनुरोध और प्रश्न हमेशा पहुँचते हैं।",
+    "translate_title": "अनुवाद करें",
+    "translate_to": "इसमें अनुवाद करें",
+    "translate_input": "अनुवाद करने के लिए टेक्स्ट",
+    "translate_placeholder": "टेक्स्ट टाइप करें या पेस्ट करें…",
+    "translate_action": "अनुवाद करें",
+    "translate_result": "अनुवाद",
+    "translate_empty": "अनुवाद यहाँ दिखेगा।",
+    "translate_busy": "अनुवाद हो रहा है…",
+    "translate_copy": "कॉपी करें",
+    "translate_clear": "साफ़ करें",
+    "translate_ref_empty": "अनुवाद के लिए कुछ लिखें।"
   },
   "plurals": {
     "widget_n_waiting": {

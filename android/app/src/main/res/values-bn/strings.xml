@@ -495,6 +495,17 @@
     <string name="history_export_header">SAN · সাম্প্রতিক সিদ্ধান্ত</string>
     <string name="mute_agents">কোনো এজেন্টের নোটিশ নীরব করুন</string>
     <string name="mute_agents_hint">আপনার বাছাই করা এজেন্টদের শেষ, ব্যর্থ ও সীমার নোটিশ নীরব থাকে। অনুরোধ ও প্রশ্ন সবসময় পৌঁছায়।</string>
+    <string name="translate_title">অনুবাদ করুন</string>
+    <string name="translate_to">এতে অনুবাদ করুন</string>
+    <string name="translate_input">অনুবাদের পাঠ্য</string>
+    <string name="translate_placeholder">পাঠ্য লিখুন বা পেস্ট করুন…</string>
+    <string name="translate_action">অনুবাদ করুন</string>
+    <string name="translate_result">অনুবাদ</string>
+    <string name="translate_empty">অনুবাদ এখানে দেখাবে।</string>
+    <string name="translate_busy">অনুবাদ হচ্ছে…</string>
+    <string name="translate_copy">কপি করুন</string>
+    <string name="translate_clear">মুছুন</string>
+    <string name="translate_ref_empty">অনুবাদের জন্য কিছু লিখুন।</string>
     <plurals name="widget_n_waiting">
         <item quantity="one">%1$d টি অপেক্ষায়</item>
         <item quantity="other">%1$d টি অপেক্ষায়</item>

@@ -493,7 +493,18 @@
     "history_export": "Экспорт в текст",
     "history_export_header": "SAN · недавние решения",
     "mute_agents": "Отключить уведомления агента",
-    "mute_agents_hint": "Уведомления о завершении, ошибке и лимите выбранных агентов не беспокоят. Запросы и вопросы приходят всегда."
+    "mute_agents_hint": "Уведомления о завершении, ошибке и лимите выбранных агентов не беспокоят. Запросы и вопросы приходят всегда.",
+    "translate_title": "Перевести",
+    "translate_to": "Перевести на",
+    "translate_input": "Текст для перевода",
+    "translate_placeholder": "Введите или вставьте текст…",
+    "translate_action": "Перевести",
+    "translate_result": "Перевод",
+    "translate_empty": "Перевод появится здесь.",
+    "translate_busy": "Переводим…",
+    "translate_copy": "Копировать",
+    "translate_clear": "Очистить",
+    "translate_ref_empty": "Введите текст для перевода."
   },
   "plurals": {
     "widget_n_waiting": {

@@ -10,6 +10,7 @@
 
 pub mod cleanup;
 pub mod hush;
+pub mod languages;
 pub mod logic;
 pub mod paste;
 pub mod pill;
@@ -398,13 +399,26 @@ fn process(app: &AppHandle, flow: &Arc<Flow>, samples: &[f32], front: Option<&(S
         pill::update(app, |s| s.phase = "idle".into());
         return Ok(());
     }
-    let (prepared, style, cleanup, words, key) = {
+    let (prepared, style, cleanup, words, key, translate_to) = {
         let store = flow.store.lock().unwrap();
         let app_id = front.map(|(id, _)| id.as_str());
-        (store.prepare(&raw), store.style_for(app_id), store.prefs.cleanup, store.words.words.clone(), store.prefs.key.codes(&store.prefs.key_combo))
+        (
+            store.prepare(&raw),
+            store.style_for(app_id),
+            store.prefs.cleanup,
+            store.words.words.clone(),
+            store.prefs.key.codes(&store.prefs.key_combo),
+            store.prefs.translate_to.clone(),
+        )
     };
     let mut written = prepared.text.clone();
-    if cleanup && style != store::Style::Verbatim && cleanup::has_key() {
+    if let Some(language) = languages::language(&translate_to).filter(|_| cleanup::has_key()) {
+        if let Ok(translated) = tauri::async_runtime::block_on(cleanup::translate(&prepared.text, language)) {
+            if text::keeps_marks(&translated, &prepared.snippets) {
+                written = translated;
+            }
+        }
+    } else if cleanup && style != store::Style::Verbatim && cleanup::has_key() {
         let app_name = front.map(|(_, n)| n.clone());
         let cleaned = tauri::async_runtime::block_on(cleanup::clean(&prepared.text, style, app_name.as_deref(), &words));
         if text::keeps_marks(&cleaned, &prepared.snippets) {
@@ -471,6 +485,8 @@ pub struct FlowStatus {
     autostarted: bool,
     /// The user's first name, for "Hello Louis".
     user_name: Option<String>,
+    /// Every language the words can be pasted in.
+    languages: &'static [languages::Language],
 }
 
 #[tauri::command]
@@ -489,7 +505,15 @@ pub fn flow_status(flow: State<Arc<Flow>>) -> FlowStatus {
         user_name: crate::platform::user_full_name()
             .and_then(|n| n.split_whitespace().next().map(String::from))
             .filter(|n| !n.is_empty()),
+        languages: languages::ALL,
     }
+}
+
+/// Translate a text on its own (the Translate page), not as a dictation.
+#[tauri::command]
+pub async fn flow_translate(text: String, to: String) -> Result<String, String> {
+    let language = languages::language(&to).ok_or_else(|| format!("unknown language: {to}"))?;
+    cleanup::translate(&text, language).await
 }
 
 #[tauri::command]

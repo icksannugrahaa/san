@@ -4,7 +4,7 @@ package id.my.sandroid.san.core
 enum class Tab { HOME, SYNC, CHAT, SETTINGS }
 
 /** Every screen of the app. Tabs are the roots; the rest are one level down. */
-enum class Screen { HOME, CHAT, SETTINGS, HISTORY, GALLERY, WARDROBE, DIAGNOSTICS, LICENCES, SESSION, SCAN, SYNC }
+enum class Screen { HOME, CHAT, SETTINGS, HISTORY, GALLERY, WARDROBE, DIAGNOSTICS, LICENCES, SESSION, SCAN, SYNC, TRANSLATE }
 
 /**
  * Where the user is and where Back goes. Pure, so every rule is a unit test:
@@ -29,6 +29,7 @@ object Nav {
         Screen.SYNC -> Tab.SYNC
         Screen.CHAT -> Tab.CHAT
         Screen.SETTINGS, Screen.HISTORY, Screen.GALLERY, Screen.WARDROBE, Screen.DIAGNOSTICS, Screen.LICENCES -> Tab.SETTINGS
+        Screen.TRANSLATE -> Tab.CHAT
         Screen.SESSION, Screen.SCAN -> null
     }
 
@@ -40,5 +41,6 @@ object Nav {
         Screen.HOME -> null
         Screen.SYNC, Screen.CHAT, Screen.SETTINGS, Screen.SESSION, Screen.SCAN -> Screen.HOME
         Screen.HISTORY, Screen.GALLERY, Screen.WARDROBE, Screen.DIAGNOSTICS, Screen.LICENCES -> Screen.SETTINGS
+        Screen.TRANSLATE -> Screen.CHAT
     }
 }

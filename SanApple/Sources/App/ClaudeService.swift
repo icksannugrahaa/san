@@ -503,10 +503,12 @@ final class ClaudeService {
 
     // MARK: - OpenAI-compatible chat (Google Gemini / OpenAI / Ollama / LM Studio / custom endpoint)
 
-    func chatOpenAICompatible(query: String, context: PromptContext?, state: AppState) async {
-        let provider = state.chatProvider
-        guard provider != .anthropic else { return }
-
+    /// Where an OpenAI-compatible provider answers, and the key it takes.
+    /// Shared by the chat and the Translate tool so both reach the same server.
+    /// Empty `baseURL` means the provider is not an OpenAI-compatible endpoint
+    /// (Anthropic, or a subscription tool that answers through its own CLI).
+    static func compatibleEndpoint(for provider: ChatProvider, state: AppState)
+        -> (baseURL: String, apiKey: String?) {
         let baseURL: String
         if provider == .ollama {
             baseURL = LocalChat.normaliseURL(state.ollamaServerURL)
@@ -523,6 +525,18 @@ final class ClaudeService {
             case .anthropic, .ollama, .lmstudio, .cursor, .copilot: baseURL = ""
             }
         }
+        guard !baseURL.isEmpty, !provider.isLocal else {
+            return (baseURL, nil)
+        }
+        let key = KeychainStore.shared.get(provider.keychainKey) ?? ""
+        return (baseURL, key.isEmpty ? nil : key)
+    }
+
+    func chatOpenAICompatible(query: String, context: PromptContext?, state: AppState) async {
+        let provider = state.chatProvider
+        guard provider != .anthropic else { return }
+
+        let baseURL = Self.compatibleEndpoint(for: provider, state: state).baseURL
 
         guard !baseURL.isEmpty else {
             if provider.isLocal {

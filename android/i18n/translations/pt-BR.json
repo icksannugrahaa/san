@@ -493,7 +493,18 @@
     "history_export": "Exportar como texto",
     "history_export_header": "SAN · decisões recentes",
     "mute_agents": "Silenciar avisos de um agente",
-    "mute_agents_hint": "Os avisos de término, falha e limite dos agentes escolhidos ficam quietos. Pedidos e perguntas sempre chegam."
+    "mute_agents_hint": "Os avisos de término, falha e limite dos agentes escolhidos ficam quietos. Pedidos e perguntas sempre chegam.",
+    "translate_title": "Traduzir",
+    "translate_to": "Traduzir para",
+    "translate_input": "Texto para traduzir",
+    "translate_placeholder": "Digite ou cole o texto…",
+    "translate_action": "Traduzir",
+    "translate_result": "Tradução",
+    "translate_empty": "A tradução aparece aqui.",
+    "translate_busy": "Traduzindo…",
+    "translate_copy": "Copiar",
+    "translate_clear": "Limpar",
+    "translate_ref_empty": "Digite algo para traduzir."
   },
   "plurals": {
     "widget_n_waiting": {

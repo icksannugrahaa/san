@@ -500,6 +500,17 @@ internal object TextIds {
         "history_export_header" to R.string.history_export_header,
         "mute_agents" to R.string.mute_agents,
         "mute_agents_hint" to R.string.mute_agents_hint,
+        "translate_title" to R.string.translate_title,
+        "translate_to" to R.string.translate_to,
+        "translate_input" to R.string.translate_input,
+        "translate_placeholder" to R.string.translate_placeholder,
+        "translate_action" to R.string.translate_action,
+        "translate_result" to R.string.translate_result,
+        "translate_empty" to R.string.translate_empty,
+        "translate_busy" to R.string.translate_busy,
+        "translate_copy" to R.string.translate_copy,
+        "translate_clear" to R.string.translate_clear,
+        "translate_ref_empty" to R.string.translate_ref_empty,
     )
 
     val plurals: Map<String, Int> = mapOf(

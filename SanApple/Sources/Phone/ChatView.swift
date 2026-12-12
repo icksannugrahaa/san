@@ -11,6 +11,8 @@ struct ChatView: View {
     @State private var text = ""
     /// The list of conversations: SanDock, the teams' leads, the SanBots on their own
     @State private var inbox = false
+    /// The standalone Translate tool, in a sheet over the chat.
+    @State private var translate = false
     @State private var dictation = Dictation()
     @FocusState private var focused: Bool
 
@@ -70,6 +72,7 @@ struct ChatView: View {
                 }
                 .presentationDetents([.medium, .large])
             }
+            .sheet(isPresented: $translate) { TranslateView() }
             .navigationTitle(current?.name ?? "Chat")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -89,6 +92,15 @@ struct ChatView: View {
                         }
                         .accessibilityLabel("Conversations")
                     }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        translate = true
+                        Haptics.impact()
+                    } label: {
+                        Image(systemName: "character.bubble")
+                    }
+                    .accessibilityLabel("Translate")
                 }
                 if !chat.messages.isEmpty && current == nil {
                     ToolbarItem(placement: .topBarTrailing) {

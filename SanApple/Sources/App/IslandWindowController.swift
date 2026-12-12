@@ -218,7 +218,7 @@ final class IslandWindowController: NSWindowController {
             .sink { [weak self] newView in
                 guard let self else { return }
                 #if !APPSTORE
-                let needsKey = newView == .prompt || newView == .launch || newView == .totp || newView == .tempMail || newView == .clips || newView == .devTools || newView == .passwords || newView == .phone || newView == .upload
+                let needsKey = newView == .prompt || newView == .launch || newView == .totp || newView == .tempMail || newView == .clips || newView == .devTools || newView == .translate || newView == .passwords || newView == .phone || newView == .upload
                 #else
                 let needsKey = newView == .prompt || newView == .launch || newView == .upload
                 #endif
@@ -370,7 +370,7 @@ final class IslandWindowController: NSWindowController {
         // An approval, or an email prepared by voice, stays open until I click.
         #if !APPSTORE
         fsm.isAutoCollapseSuspended = {
-            AppState.shared.mode == .expanded && (AppState.shared.view == .cleanStorage || AppState.shared.view == .clips || AppState.shared.view == .totp || AppState.shared.view == .tempMail || AppState.shared.view == .devTools || AppState.shared.view == .passwords || AppState.shared.view == .phone || AppState.shared.view == .upload || AppState.shared.view == .mainMenu)
+            AppState.shared.mode == .expanded && (AppState.shared.view == .cleanStorage || AppState.shared.view == .clips || AppState.shared.view == .totp || AppState.shared.view == .tempMail || AppState.shared.view == .devTools || AppState.shared.view == .translate || AppState.shared.view == .passwords || AppState.shared.view == .phone || AppState.shared.view == .upload || AppState.shared.view == .mainMenu)
         }
         // A WhatsApp reply being typed holds the island open, like a voice mail draft.
         fsm.isHeldOpen = { AppState.shared.pendingApproval != nil || AppState.shared.voiceMailDraft != nil
@@ -1036,7 +1036,7 @@ final class IslandWindowController: NSWindowController {
                 self.fsm.userInteracted()
                 self.pendingIslandClick = true
                 #if !APPSTORE
-                if self.state.mode == .expanded && (self.state.view == .prompt || self.state.view == .launch || self.state.view == .totp || self.state.view == .tempMail || self.state.view == .clips || self.state.view == .devTools || self.state.view == .passwords || self.state.view == .phone || self.state.view == .upload) {
+                if self.state.mode == .expanded && (self.state.view == .prompt || self.state.view == .launch || self.state.view == .totp || self.state.view == .tempMail || self.state.view == .clips || self.state.view == .devTools || self.state.view == .translate || self.state.view == .passwords || self.state.view == .phone || self.state.view == .upload) {
                     self.islandPanel.makeKey()
                 }
                 #else
@@ -1534,7 +1534,7 @@ final class IslandWindowController: NSWindowController {
                                             progress: s.uploadProgress, nw: notchW, nh: notchH)
         // Chat view resizes dynamically — must match IslandContainer.chatPromptHeight
         let islandH: CGFloat
-        if s.mode == .expanded && s.view == .prompt {
+        if s.mode == .expanded && s.view == .prompt && !s.islandEnlarged {
             let base: CGFloat = 240
             let perMsg: CGFloat = 40
             islandH = min(300, base + CGFloat(s.chatHistory.count) * perMsg)
@@ -1670,7 +1670,7 @@ final class IslandPanel: NSPanel {
         let (w, fixedH) = islandSize(mode: s.mode, view: s.view,
                                       progress: s.uploadProgress, nw: nw, nh: nh)
         let h: CGFloat
-        if s.mode == .expanded && s.view == .prompt {
+        if s.mode == .expanded && s.view == .prompt && !s.islandEnlarged {
             let base: CGFloat = 240
             let perMsg: CGFloat = 40
             h = min(300, base + CGFloat(s.chatHistory.count) * perMsg)

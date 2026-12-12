@@ -30,6 +30,7 @@ import id.my.sandroid.san.core.ScanDecision
 import id.my.sandroid.san.core.ChatHistory
 import id.my.sandroid.san.core.ChatModels
 import id.my.sandroid.san.core.ChatSession
+import id.my.sandroid.san.core.Translate
 import id.my.sandroid.san.link.AddressFinder
 import id.my.sandroid.san.link.ApprovalRequest
 import id.my.sandroid.san.link.QuestionRequest
@@ -366,6 +367,46 @@ class AppModel(private val context: Context) : LinkListener {
         chatChanged(save = false)
     }
 
+    // ── Translate through the computer's AI: the same chat link, one request at a time, nothing stored. ──
+
+    private val translateSession = ChatSession()
+
+    /** The request and the answer arriving; in memory only, so nothing typed is written to disk. */
+    var translateMessages by mutableStateOf(translateSession.messages); private set
+    var translateBusy by mutableStateOf(false); private set
+
+    private fun translateChanged() {
+        translateMessages = translateSession.messages
+        translateBusy = translateSession.running != null
+    }
+
+    /** Null when sent, else why not. [to] is a tag from [id.my.sandroid.san.core.Languages.ALL]. */
+    fun translateSend(text: String, to: String): ChatSession.Refusal? {
+        val sent = translateSession.send(Translate.prompt(text, to), chatModel, connected = chatAvailable)
+        return when (sent) {
+            is ChatSession.Sent.No -> sent.why
+            is ChatSession.Sent.Ok -> {
+                translateChanged()
+                if (link?.chatSend(sent.msg.id, sent.msg.model, sent.msg.text) != true) {
+                    translateSession.onDisconnected()
+                    translateChanged()
+                }
+                null
+            }
+        }
+    }
+
+    fun translateCancel() {
+        translateSession.cancel()?.let { link?.chatCancel(it) }
+        translateChanged()
+    }
+
+    fun translateClear() {
+        translateSession.cancel()?.let { link?.chatCancel(it) }
+        translateSession.clear()
+        translateChanged()
+    }
+
     // ── Starting a Claude Code session on the computer (cap `launch`; rules in core/LaunchFlow.kt) ──
 
     /** The computer lets this phone start sessions right now (its switch is on and we are connected). */
@@ -430,6 +471,10 @@ class AppModel(private val context: Context) : LinkListener {
         if (chatSession.running != null) {
             chatSession.onDisconnected()
             chatChanged(save = true)
+        }
+        if (translateSession.running != null) {
+            translateSession.onDisconnected()
+            translateChanged()
         }
     }
 
@@ -934,15 +979,24 @@ class AppModel(private val context: Context) : LinkListener {
     }
 
     override fun onChatDelta(id: String, text: String) {
-        main.post { chatSession.onDelta(id, text); chatChanged(save = false) }
+        main.post {
+            chatSession.onDelta(id, text); chatChanged(save = false)
+            translateSession.onDelta(id, text); translateChanged()
+        }
     }
 
     override fun onChatDone(id: String, text: String?) {
-        main.post { chatSession.onDone(id, text); chatChanged(save = true) }
+        main.post {
+            chatSession.onDone(id, text); chatChanged(save = true)
+            translateSession.onDone(id, text); translateChanged()
+        }
     }
 
     override fun onChatError(id: String, reason: String, message: String) {
-        main.post { chatSession.onError(id, reason); chatChanged(save = true) }
+        main.post {
+            chatSession.onError(id, reason); chatChanged(save = true)
+            translateSession.onError(id, reason); translateChanged()
+        }
     }
 
     override fun onClipSync(msg: id.my.sandroid.san.link.ServerMsg.ClipSync) = syncHub.onRemoteClipSync(msg)

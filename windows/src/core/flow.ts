@@ -47,6 +47,12 @@ export interface FlowPrefs {
   mic: string;
   keepDays: number;
   cleanup: boolean;
+  /** Shape the words as a prompt for an AI assistant rather than as prose. */
+  promptMode: boolean;
+  /** The language the words are pasted in ("" writes them in the one spoken). */
+  translateTo: string;
+  /** The language of the Translate page, apart from the dictation's. */
+  translateToolTo: string;
   defaultStyle: Style;
   summaryEngine: "claude" | "off";
   openAtLaunch: boolean;
@@ -71,6 +77,14 @@ export interface ModelsStatus {
   downloadMb: number;
 }
 
+export interface Language {
+  code: string;
+  /** "French (Canada)": what the window shows, and what Claude is told. */
+  name: string;
+  /** What Claude is told on top of the language's name. */
+  hint: string;
+}
+
 export interface FlowStatus {
   prefs: FlowPrefs;
   models: ModelsStatus;
@@ -81,6 +95,8 @@ export interface FlowStatus {
   platform: "windows" | "linux";
   autostarted: boolean;
   userName?: string | null;
+  /** Every language the words can be pasted in. */
+  languages: Language[];
 }
 
 export interface FlowEntry {
@@ -219,6 +235,8 @@ export const FlowBridge = {
   setStyles: (styles: AppStyle[]) => callOrThrow<void>("flow_set_styles", { styles }),
   runningApps: () => call<{ id: string; name: string }[]>("flow_running_apps"),
   copy: (text: string) => call<boolean>("flow_copy", { text }),
+  /** Translate a text on its own, into the language's code ("fr-CA"). */
+  translate: (text: string, to: string) => callOrThrow<string>("flow_translate", { text, to }),
   pasteAgain: () => call<void>("flow_paste_again"),
   download: () => call<void>("flow_models_download"),
   removeModels: () => call<void>("flow_models_remove"),

@@ -495,6 +495,17 @@
     <string name="history_export_header">SAN · 最近的决定</string>
     <string name="mute_agents">静音某个代理的通知</string>
     <string name="mute_agents_hint">所选代理的完成、失败和达到上限通知将保持安静。请求和问题始终会送达。</string>
+    <string name="translate_title">翻译</string>
+    <string name="translate_to">翻译为</string>
+    <string name="translate_input">要翻译的文本</string>
+    <string name="translate_placeholder">输入或粘贴文本…</string>
+    <string name="translate_action">翻译</string>
+    <string name="translate_result">译文</string>
+    <string name="translate_empty">译文显示在这里。</string>
+    <string name="translate_busy">正在翻译…</string>
+    <string name="translate_copy">复制</string>
+    <string name="translate_clear">清除</string>
+    <string name="translate_ref_empty">输入要翻译的内容。</string>
     <plurals name="widget_n_waiting">
         <item quantity="other">%1$d 个等待中</item>
     </plurals>

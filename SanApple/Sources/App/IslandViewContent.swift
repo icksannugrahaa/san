@@ -35,6 +35,7 @@ struct IslandViewContent: View {
         case .totp: TOTPIslandView(state: state)
         case .tempMail: TempMailIslandView(state: state)
         case .devTools: DevToolsIslandView(state: state)
+        case .translate: TranslateIslandView(state: state)
         case .passwords: PasswordsIslandView(state: state)
         case .phone: PhoneIslandView(state: state)
     #endif
@@ -4360,7 +4361,7 @@ struct EnlargedHomeQuickGrid: View {
     ]
 
     var body: some View {
-        let items: [(HeaderMenuItem, String)] = [
+        let curated: [(HeaderMenuItem, String)] = [
             (.totp, "Generate & Saved"),
             (.tempMail, tempMailSub),
             (.clips, clipsSub),
@@ -4369,10 +4370,19 @@ struct EnlargedHomeQuickGrid: View {
             (.systemMonitor, monitorSub),
             (.phone, phoneSub),
             (.devTools, "JSON · Time · Color"),
+            (.translate, "Any language"),
             (.passwords, "Generator & Vault"),
             (.prompt, "Ask AI / Chat"),
-            (.settings, "Preferences")
-        ].filter { $0.0.isAvailable(in: state) }
+            (.launch, "New Claude session"),
+            (.claudePlan, "Usage plan"),
+            (.settings, "Preferences"),
+            (.sound, state.soundEnabled ? "Audio On" : "Muted")
+        ]
+        let curatedIds = Set(curated.map(\.0))
+        let extras: [(HeaderMenuItem, String)] = HeaderMenuItem.allCases
+            .filter { $0 != .overview && $0 != .enlarge && !curatedIds.contains($0) }
+            .map { ($0, $0.subtitle) }
+        let items = (curated + extras).filter { $0.0.isAvailable(in: state) }
 
         CardBackground(wash: nil) {
             VStack(alignment: .leading, spacing: 10) {

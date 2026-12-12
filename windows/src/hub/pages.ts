@@ -3,6 +3,7 @@
 
 import type { FlowPageRenderer, PageId } from "./shell";
 import { dictationPage } from "./pages/dictation";
+import { translatePage } from "./pages/translate";
 import { notesPage } from "./pages/notes";
 import { insightsPage } from "./pages/insights";
 import { dictionaryPage, snippetsPage } from "./pages/words";
@@ -14,6 +15,7 @@ import { mailBannedPage, mailOverviewPage, mailRulesPage, mailVIPPage } from "./
 
 export const FLOW_PAGE_RENDERERS: Partial<Record<PageId, FlowPageRenderer>> = {
   dictation: dictationPage,
+  translate: translatePage,
   notes: notesPage,
   insights: insightsPage,
   dictionary: dictionaryPage,

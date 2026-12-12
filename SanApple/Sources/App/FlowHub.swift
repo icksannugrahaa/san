@@ -6,7 +6,7 @@ import SwiftUI
 /// The pages of the SAN window: what SAN does (Flow, Mail, SanBots, Memory) in the sidebar,
 /// and every setting in one place, behind the sidebar's Settings button.
 enum HubPage: String, CaseIterable, Identifiable {
-    case dictation, notes, insights, dictionary, snippets, styles
+    case dictation, translate, notes, insights, dictionary, snippets, styles
     /// Every screenshot taken with ⌘⇧S and ⌘⇧2.
     case captures
     /// The texts you copy, to keep (ClipKeeper.swift).
@@ -33,7 +33,7 @@ enum HubPage: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    static let flowPages: [HubPage] = [.dictation, .notes, .insights, .dictionary, .snippets, .styles]
+    static let flowPages: [HubPage] = [.dictation, .translate, .notes, .insights, .dictionary, .snippets, .styles]
     static let mailPages: [HubPage] = [.mailOverview]
     static let memoryPages: [HubPage] = [.memorySearch, .memoryGraph, .memoryRecurrences, .captures, .clips, .memoryUsage]
     static let sandroidPages: [HubPage] = [.sandroidsTeam, .sandroidsResults, .sandroidsCloud, .sandroidsTelegram]
@@ -122,6 +122,7 @@ enum HubPage: String, CaseIterable, Identifiable {
         case .voice:        return String(localized: "Voice")
         case .shortcuts:    return String(localized: "Shortcuts")
         case .dictation:  return String(localized: "hub.page.dictation")
+        case .translate:  return String(localized: "hub.page.translate")
         case .notes:      return String(localized: "hub.page.notes")
         case .insights:   return String(localized: "hub.page.insights")
         case .dictionary: return String(localized: "hub.page.dictionary")
@@ -151,6 +152,7 @@ enum HubPage: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .dictation:  return "mic"
+        case .translate:  return "character.bubble"
         case .notes:      return "record.circle"
         case .insights:   return "chart.bar"
         case .dictionary: return "book.closed"
@@ -382,6 +384,7 @@ struct FlowHubView: View {
         // under the crew's page, the page it was opened from
         switch crew ? router.beforeCrew : router.page {
         case .dictation:  HubHomePage(router: router)
+        case .translate:  HubTranslatePage()
         case .notes:      HubNotesPage()
         case .insights:   HubInsightsPage()
         case .dictionary: HubDictionaryPage()

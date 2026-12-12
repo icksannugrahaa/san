@@ -130,6 +130,7 @@ import id.my.sandroid.san.ui.PairConfirm
 import id.my.sandroid.san.ui.ScanScreen
 import id.my.sandroid.san.ui.SessionScreen
 import id.my.sandroid.san.ui.ChatScreen
+import id.my.sandroid.san.ui.TranslateScreen
 import id.my.sandroid.san.ui.SandroidTouch
 import id.my.sandroid.san.ui.HistoryScreen
 import id.my.sandroid.san.ui.SettingsScreen
@@ -229,7 +230,11 @@ class MainActivity : ComponentActivity() {
                                     // True if it was a pairing code: the camera is released and the user is asked to confirm.
                                     onText = { text -> model.requestPairing(text).also { if (it) screen = Screen.HOME } },
                                 )
-                                Screen.CHAT -> ChatScreen(model, onHome = { screen = Screen.HOME }, onSettings = { screen = Screen.SETTINGS })
+                                Screen.CHAT -> ChatScreen(
+                                    model, onHome = { screen = Screen.HOME }, onSettings = { screen = Screen.SETTINGS },
+                                    onTranslate = { screen = Screen.TRANSLATE },
+                                )
+                                Screen.TRANSLATE -> TranslateScreen(model, onBack = { screen = Screen.CHAT })
                                 Screen.SESSION -> SessionScreen(model, detailPill.orEmpty(), onBack = { screen = Screen.HOME })
                                 Screen.GALLERY -> Gallery(onBack = { screen = Screen.SETTINGS })
                                 Screen.SETTINGS -> SettingsScreen(

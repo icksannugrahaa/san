@@ -495,6 +495,17 @@
     <string name="history_export_header">SAN · decisioni recenti</string>
     <string name="mute_agents">Silenzia le notifiche di un agente</string>
     <string name="mute_agents_hint">Le notifiche di completamento, errore e limite degli agenti scelti restano silenziose. Le richieste e le domande continuano sempre ad arrivare.</string>
+    <string name="translate_title">Traduci</string>
+    <string name="translate_to">Traduci in</string>
+    <string name="translate_input">Testo da tradurre</string>
+    <string name="translate_placeholder">Digita o incolla il testo…</string>
+    <string name="translate_action">Traduci</string>
+    <string name="translate_result">Traduzione</string>
+    <string name="translate_empty">La traduzione appare qui.</string>
+    <string name="translate_busy">Traduzione in corso…</string>
+    <string name="translate_copy">Copia</string>
+    <string name="translate_clear">Cancella</string>
+    <string name="translate_ref_empty">Digita qualcosa da tradurre.</string>
     <plurals name="widget_n_waiting">
         <item quantity="one">%1$d in attesa</item>
         <item quantity="many">%1$d in attesa</item>

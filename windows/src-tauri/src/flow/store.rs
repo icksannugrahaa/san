@@ -103,6 +103,12 @@ pub struct Prefs {
     pub keep_days: i64,
     /// Clean the words with Claude before pasting them (needs the Claude key).
     pub cleanup: bool,
+    /// Shape the words as a prompt for an AI assistant rather than as prose.
+    pub prompt_mode: bool,
+    /// The language the words are pasted in ("" writes them in the one spoken).
+    pub translate_to: String,
+    /// The language of the Translate page, apart from the dictation's.
+    pub translate_tool_to: String,
     /// The style of the apps that have none of their own.
     pub default_style: Style,
     pub summary_engine: SummaryEngine,
@@ -131,6 +137,9 @@ impl Default for Prefs {
             mic: String::new(),
             keep_days: 30,
             cleanup: false,
+            prompt_mode: false,
+            translate_to: String::new(),
+            translate_tool_to: String::new(),
             default_style: Style::Natural,
             summary_engine: SummaryEngine::Claude,
             open_at_launch: true,

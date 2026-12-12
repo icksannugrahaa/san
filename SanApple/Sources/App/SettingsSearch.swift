@@ -88,6 +88,7 @@ final class SettingsSearch: ObservableObject {
             e("flow.dictionary", .dictionary, "hub.page.dictionary", ["hub.replacements"]),
             e("flow.snippets", .snippets, "hub.page.snippets"),
             e("flow.styles", .styles, "hub.page.styles", ["hub.cleanup", "hub.style-default", "hub.style-apps"]),
+            e("flow.translate-page", .translate, "hub.page.translate", ["flow.translate", "flow.translate-detail", "hub.translate-sub"]),
             e("flow.keys", .settings, "hub.settings.keys",
               ["flow.enable", "hub.settings.hold", "flow.key-custom", "flow.shortcut.title", "flow.edge", "flow.mute-mac", "hub.settings.handsfree", "flow.one-tap", "hub.settings.paste-again", "hub.settings.cancel"]),
             e("flow.ai", .settings, "flow.ai.title", ["flow.prompt-mode", "flow.translate"]),

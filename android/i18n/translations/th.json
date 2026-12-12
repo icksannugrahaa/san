@@ -493,7 +493,18 @@
     "history_export": "ส่งออกเป็นข้อความ",
     "history_export_header": "SAN · การตัดสินใจล่าสุด",
     "mute_agents": "ปิดเสียงแจ้งเตือนของเอเจนต์",
-    "mute_agents_hint": "ปิดเสียงแจ้งเตือนเมื่องานเสร็จ ล้มเหลว หรือถึงขีดจำกัดสำหรับเอเจนต์ที่คุณเลือก คำขอและคำถามยังคงส่งถึงคุณเสมอ"
+    "mute_agents_hint": "ปิดเสียงแจ้งเตือนเมื่องานเสร็จ ล้มเหลว หรือถึงขีดจำกัดสำหรับเอเจนต์ที่คุณเลือก คำขอและคำถามยังคงส่งถึงคุณเสมอ",
+    "translate_title": "แปล",
+    "translate_to": "แปลเป็น",
+    "translate_input": "ข้อความที่จะแปล",
+    "translate_placeholder": "พิมพ์หรือวางข้อความ…",
+    "translate_action": "แปล",
+    "translate_result": "คำแปล",
+    "translate_empty": "คำแปลจะปรากฏที่นี่",
+    "translate_busy": "กำลังแปล…",
+    "translate_copy": "คัดลอก",
+    "translate_clear": "ล้าง",
+    "translate_ref_empty": "พิมพ์สิ่งที่ต้องการแปล"
   },
   "plurals": {
     "widget_n_waiting": {

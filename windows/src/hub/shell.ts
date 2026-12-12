@@ -13,7 +13,7 @@ import { icon, keyLabel } from "./ui";
 import { searchSettings, type SettingsSearchHit } from "./search";
 
 export type PageId =
-  | "dictation" | "notes" | "insights" | "dictionary" | "snippets" | "styles" | "flowsettings"
+  | "dictation" | "translate" | "notes" | "insights" | "dictionary" | "snippets" | "styles" | "flowsettings"
   | "room" | "general" | "wardrobe" | "pills" | "agents" | "chat" | "voice" | "integrations" | "phone" | "shortcuts"
   | "mailOverview" | "mailRules" | "mailBanned" | "mailVIP";
 
@@ -27,6 +27,7 @@ interface PageDef {
 
 export const FLOW_PAGES: PageDef[] = [
   { id: "dictation", icon: "mic", title: () => t("Dictation") },
+  { id: "translate", icon: "text", title: () => t("Translate") },
   { id: "notes", icon: "record", title: () => t("Notetaker") },
   { id: "insights", icon: "chart", title: () => t("Statistics") },
   { id: "dictionary", icon: "book", title: () => t("Dictionary") },
@@ -84,6 +85,7 @@ export interface HubOptions {
 const DEFAULT_STATUS: FlowStatus = {
   prefs: {
     enabled: false, key: "right_ctrl", keyCombo: [], edge: "bottom", hidePill: false, mic: "", keepDays: 30, cleanup: false,
+    promptMode: false, translateTo: "", translateToolTo: "",
     defaultStyle: "natural", summaryEngine: "claude", openAtLaunch: true, voice: false, voiceOutput: "system", voiceGender: "female", muteOthers: true,
     oneTapHandsFree: false,
   },
@@ -93,6 +95,7 @@ const DEFAULT_STATUS: FlowStatus = {
   mics: [],
   platform: navigator.userAgent.includes("Windows") ? "windows" : "linux",
   autostarted: false,
+  languages: [],
 };
 
 export async function startHub(root: HTMLElement, opts: HubOptions) {
