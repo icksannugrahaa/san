@@ -77,16 +77,19 @@ final class HubSandroidTroupe: ObservableObject {
         init(spec: HubSandroidSpec) {
             self.spec = spec
             let e = BotEngine()
-            e.isMini = true
+            let upper = spec.color.uppercased()
+            let isSignatureJade = (upper == "#34D399" || upper == "#10B981" || upper == "#F5F6F8")
+            e.isMini = spec.size < 26
             e.miniWearsOutfit = spec.wearsOutfit
-            e.bodyColor = cgColorFromHex(spec.color)
+            e.agentLook = !isSignatureJade
+            e.bodyColor = isSignatureJade ? nil : cgColorFromHex(spec.color)
             if spec.outfit != .none { e.setOutfit(spec.outfit, animated: false) }
             e.accessory = spec.accessory
             if spec.state != .idle { e.setState(spec.state, force: true) }
             engine = e
             x = spec.start
             target = spec.start
-            restUntil = CACurrentMediaTime() + Double.random(in: 0.5...3)
+            restUntil = CACurrentMediaTime() + Double.random(in: 0.5...2.8)
         }
     }
 
@@ -99,16 +102,21 @@ final class HubSandroidTroupe: ObservableObject {
         walkers = cast.map { Walker(spec: $0) }
     }
 
-    /// One frame: the walkers move, and stop now and then to do a little something.
-    func step() {
+    /// One frame: the walkers stride with full 2-legged gait, pause, wave, and greet each other.
+    func step(fps: Double = SandroidFrameClock.hubFPS) {
         let now = CACurrentMediaTime()
-        let dt = CGFloat(min(0.05, max(0, now - last)))
+        let dt = CGFloat(min(0.08, max(0, now - last)))
         last = now
         for actor in walkers {
-            SandroidFrameClock.advance(actor.engine)
-            guard actor.spec.roams else { continue }
+            SandroidFrameClock.advance(actor.engine, fps: fps)
+            guard actor.spec.roams else {
+                actor.engine.walkStride = max(0, actor.engine.walkStride - dt * 5)
+                continue
+            }
             if now < actor.restUntil {
                 actor.hop = max(0, actor.hop - dt * 4)
+                actor.engine.walkStride = max(0, actor.engine.walkStride - dt * 6)
+                actor.engine.lookX += (sin(CGFloat(now) * 0.9 + actor.spec.start * 6) * 0.35 - actor.engine.lookX) * min(1, dt * 3)
                 continue
             }
             let distance = actor.target - actor.x
@@ -116,45 +124,55 @@ final class HubSandroidTroupe: ObservableObject {
                 arrive(actor, now: now)
                 continue
             }
+            let dir: CGFloat = distance > 0 ? 1 : -1
             let move = min(abs(distance), actor.speed * dt)
-            actor.x += distance > 0 ? move : -move
-            actor.hop += dt * 9
+            actor.x += dir * move
+            actor.hop += dt * 7.8
+            actor.engine.walkDir = dir
+            actor.engine.walkStride = min(1, actor.engine.walkStride + dt * 5.5)
+            actor.engine.lookX += (dir * 0.55 - actor.engine.lookX) * min(1, dt * 5)
         }
     }
 
     private func arrive(_ actor: Walker, now: Double) {
         actor.hop = 0
-        actor.restUntil = now + Double.random(in: 1.2...5)
+        actor.engine.walkStride = 0
+        actor.restUntil = now + Double.random(in: 1.6...4.6)
         actor.target = CGFloat.random(in: range)
-        actor.speed = CGFloat.random(in: 0.035...0.08)
-        // A little something once there.
+        actor.speed = CGFloat.random(in: 0.045...0.095)
+        // Expressive articulated idle action upon arrival.
         switch Int.random(in: 0..<10) {
-        case 0, 1: actor.engine.triggerEmote(.happy, silent: true)
-        case 2:    actor.engine.triggerEmote(.wink, silent: true)
-        case 3:    actor.engine.doRoll(duration: 900, turns: 1)
+        case 0, 1: actor.engine.greet()
+        case 2:    actor.engine.triggerEmote(.happy, silent: true)
+        case 3:    actor.engine.triggerEmote(.wink, silent: true)
+        case 4:    actor.engine.squash()
         default:   break
         }
-        // Two San-Bots meeting say hello.
-        for other in walkers where other !== actor && abs(other.x - actor.x) < 0.09 && now - actor.lastHello > 12 {
+        // Two San-Bots meeting pause and wave hello.
+        for other in walkers where other !== actor && abs(other.x - actor.x) < 0.11 && now - actor.lastHello > 10 {
             actor.lastHello = now
             other.lastHello = now
+            actor.engine.greet()
             actor.engine.triggerEmote(.love, silent: true)
+            other.engine.greet()
             other.engine.triggerEmote(.happy, silent: true)
             break
         }
     }
 
-    /// A click on a Sandroid: it blushes and jumps.
+    /// A click on a Sandroid: it waves, blushes, and hops happily.
     func poke(at point: CGPoint, in size: CGSize) {
         let hit = walkers.min { distance(point, $0, size) < distance(point, $1, size) }
-        guard let hit, distance(point, hit, size) < hit.spec.size * 0.6 else { return }
+        guard let hit, distance(point, hit, size) < hit.spec.size * 0.65 else { return }
+        hit.engine.walkStride = 0
+        hit.engine.greet()
         hit.engine.triggerEmote(.love, silent: true)
         hit.engine.squash()
-        hit.restUntil = CACurrentMediaTime() + 2
+        hit.restUntil = CACurrentMediaTime() + 2.4
     }
 
     private func distance(_ p: CGPoint, _ actor: Walker, _ size: CGSize) -> CGFloat {
-        let center = CGPoint(x: xPosition(actor, width: size.width), y: size.height - actor.spec.size * 0.45)
+        let center = CGPoint(x: xPosition(actor, width: size.width), y: size.height - actor.spec.size * 0.48)
         return hypot(p.x - center.x, p.y - center.y)
     }
 
@@ -164,22 +182,24 @@ final class HubSandroidTroupe: ObservableObject {
     }
 
     func draw(_ context: inout GraphicsContext, size: CGSize) {
-        // Back to front: the small ones behind.
+        // Back to front: smaller companion droids behind the lead Sandroid.
         for actor in walkers.sorted(by: { $0.spec.size < $1.spec.size }) {
             let w = actor.spec.size
+            let R = w * 0.3
             let cx = xPosition(actor, width: size.width)
-            let lift = actor.spec.roams ? abs(sin(actor.hop)) * w * 0.07 : 0
-            // Its shadow on the floor (a scene, not a lone Sandroid).
-            if size.height > w * 1.05 || walkers.count > 1 {
-                let shadow = CGRect(x: cx - w * 0.26, y: size.height - w * 0.12, width: w * 0.52, height: w * 0.09)
+            let engine = actor.engine
+            let isArticulated = engine.usesArticulatedBody(R: R)
+            let lift = (!isArticulated && actor.spec.roams) ? abs(sin(actor.hop)) * w * 0.06 : 0
+            // Non-articulated LOD 2/3 shadow (LOD 1 draws its own dynamic physics shadow natively).
+            if !isArticulated && (size.height > w * 1.05 || walkers.count > 1) {
+                let shadow = CGRect(x: cx - w * 0.24, y: size.height - w * 0.12, width: w * 0.48, height: w * 0.08)
                 context.fill(Path(ellipseIn: shadow), with: .color(.black.opacity(0.28 - Double(lift / w))))
             }
             var c = context
-            c.translateBy(x: cx - w / 2, y: size.height - w * 0.92 - lift)
+            let verticalAnchor: CGFloat = isArticulated ? w * 0.98 : w * 0.92
+            c.translateBy(x: cx - w / 2, y: size.height - verticalAnchor - lift)
             let box = CGSize(width: w, height: w)
-            let engine = actor.engine
             if actor.spec.wearsOutfit && engine.outfit != .none {
-                // as in the notch: with an outfit on, the whole Sandroid turns as one when it rolls
                 if engine.outfitPresence > 0.05 && abs(engine.roll) > 0.001 {
                     let center = engine.bodyCenter(size: box)
                     c.translateBy(x: center.x, y: center.y)
@@ -192,6 +212,7 @@ final class HubSandroidTroupe: ObservableObject {
             } else {
                 engine.draw(context: c, size: box)
             }
+            engine.drawHandsAndExtras(context: c, size: box)
         }
     }
 }
@@ -201,8 +222,11 @@ final class HubSandroidTroupe: ObservableObject {
 struct HubSandroidScene: View {
     @StateObject private var troupe: HubSandroidTroupe
     @Environment(\.hubVisible) private var visible
+    private let fps: Double
 
-    init(cast: [HubSandroidSpec], range: ClosedRange<CGFloat> = 0.05...0.95) {
+    init(cast: [HubSandroidSpec], range: ClosedRange<CGFloat> = 0.05...0.95, fps: Double? = nil) {
+        let roamsAny = cast.contains(where: \.roams)
+        self.fps = fps ?? (roamsAny ? 15 : 10)
         _troupe = StateObject(wrappedValue: {
             let t = HubSandroidTroupe(cast: cast)
             t.range = range
@@ -212,11 +236,12 @@ struct HubSandroidScene: View {
 
     var body: some View {
         GeometryReader { geo in
-            TimelineView(.animation(paused: !visible)) { timeline in
+            TimelineView(.animation(minimumInterval: SandroidFrameClock.interval(fps: fps),
+                                    paused: !visible)) { timeline in
                 let frame = timeline.date
                 Canvas { context, size in
                     _ = frame
-                    troupe.step()
+                    troupe.step(fps: fps)
                     troupe.draw(&context, size: size)
                 }
             }
@@ -228,7 +253,7 @@ struct HubSandroidScene: View {
 
 /// One Sandroid that stays where it is (the logo, the empty pages).
 struct HubLiveSandroid: View {
-    var color = "#F5F6F8"
+    var color = "#34D399"
     /// Width of the body; the drawing around it is larger.
     var size: CGFloat = 28
     var state: BotState = .idle
@@ -275,129 +300,81 @@ struct HubHeroTheme {
         }
         switch page {
         case .dictation:
-            return .init(color: Color(hex: "#FB923C"), cast: [m("#F5F6F8", 66, 0.2), m("#FB923C", 52, 0.65), m("#F472B6", 44, 0.95, outfit: .bow)])
+            return .init(color: Color(hex: "#10B981"), cast: [m("#34D399", 74, 0.22), m("#22D3EE", 58, 0.64), m("#3B9EFF", 52, 0.92)])
         case .notes:
-            return .init(color: Color(hex: "#3B9EFF"), cast: [m("#3B9EFF", 58, 0.1, outfit: .roundGlasses), m("#34D399", 50, 0.5), m("#A78BFA", 46, 0.9)])
+            return .init(color: Color(hex: "#38BDF8"), cast: [m("#34D399", 70, 0.16), m("#38BDF8", 58, 0.56, outfit: .roundGlasses), m("#818CF8", 52, 0.9)])
         case .insights:
-            return .init(color: Color(hex: "#34D399"), cast: [m("#F7B32B", 62, 0.3, outfit: .crown), m("#34D399", 48, 0.75), m("#F5F6F8", 40, 1)])
+            return .init(color: Color(hex: "#10B981"), cast: [m("#34D399", 72, 0.28), m("#F59E0B", 56, 0.72, outfit: .crown), m("#22D3EE", 50, 0.96)])
         case .dictionary:
-            return .init(color: Color(hex: "#A78BFA"), cast: [m("#A78BFA", 60, 0.2, outfit: .roundGlasses), m("#F5F6F8", 48, 0.8, outfit: .beanie)])
+            return .init(color: Color(hex: "#14B8A6"), cast: [m("#34D399", 70, 0.22), m("#14B8A6", 56, 0.78, outfit: .roundGlasses)])
         case .snippets:
-            return .init(color: Color(hex: "#F7B32B"), cast: [m("#F7B32B", 56, 0.15, state: .working), m("#FB923C", 46, 0.6), m("#F5F6F8", 40, 0.95)])
+            return .init(color: Color(hex: "#F59E0B"), cast: [m("#34D399", 70, 0.18, state: .working), m("#F59E0B", 54, 0.62), m("#22D3EE", 50, 0.94)])
         case .captures:
-            return .init(color: Color(hex: "#22D3EE"), cast: [m("#22D3EE", 58, 0.2, outfit: .sunglasses), m("#F5F6F8", 46, 0.7, state: .working), m("#FB923C", 40, 1)])
+            return .init(color: Color(hex: "#22D3EE"), cast: [m("#34D399", 70, 0.22), m("#22D3EE", 56, 0.68, state: .working), m("#38BDF8", 50, 0.96)])
         case .clips:
-            return .init(color: Color(hex: "#F7B32B"), cast: [m("#F7B32B", 58, 0.2, outfit: .roundGlasses), m("#F5F6F8", 46, 0.7), m("#A78BFA", 40, 1, outfit: .beanie)])
+            return .init(color: Color(hex: "#10B981"), cast: [m("#34D399", 70, 0.22), m("#F59E0B", 54, 0.7), m("#14B8A6", 50, 0.96)])
         case .styles:
-            return .init(color: Color(hex: "#F472B6"), cast: [m("#F472B6", 60, 0.25, outfit: .sunglasses), m("#F5F6F8", 48, 0.7, outfit: .bow), m("#22D3EE", 42, 1, outfit: .partyHat)])
+            return .init(color: Color(hex: "#14B8A6"), cast: [m("#34D399", 70, 0.25), m("#22D3EE", 56, 0.7), m("#818CF8", 50, 0.96, outfit: .partyHat)])
         case .settings:
-            return .init(color: Color(hex: "#8E939C"), cast: [m("#F5F6F8", 56, 0.3), m("#8E939C", 46, 0.95, state: .sleeping, roams: false)])
+            return .init(color: Color(hex: "#10B981"), cast: [m("#34D399", 70, 0.3), m("#64748B", 54, 0.9, state: .sleeping, roams: false)])
         case .app:
-            return .init(color: Color(hex: "#8E939C"), cast: [m("#F5F6F8", 56, 0.3, outfit: .roundGlasses), m("#FB923C", 44, 0.85)])
+            return .init(color: Color(hex: "#10B981"), cast: [m("#34D399", 70, 0.3), m("#22D3EE", 54, 0.84)])
         case .privacy:
-            return .init(color: Color(hex: "#34D399"), cast: [m("#34D399", 56, 0.25, outfit: .sunglasses), m("#F5F6F8", 44, 0.8, state: .sleeping, roams: false)])
+            return .init(color: Color(hex: "#10B981"), cast: [m("#34D399", 70, 0.25), m("#14B8A6", 54, 0.8, state: .sleeping, roams: false)])
         case .devices:
-            return .init(color: Color(hex: "#60A5FA"), cast: [m("#60A5FA", 54, 0.2), m("#F5F6F8", 46, 0.65, outfit: .beanie), m("#34D399", 38, 1)])
+            return .init(color: Color(hex: "#38BDF8"), cast: [m("#34D399", 68, 0.2), m("#38BDF8", 56, 0.64), m("#14B8A6", 50, 0.95)])
         case .notetakerSettings:
-            return .init(color: Color(hex: "#3B9EFF"), cast: [m("#3B9EFF", 56, 0.2, outfit: .roundGlasses), m("#F5F6F8", 46, 0.8)])
+            return .init(color: Color(hex: "#38BDF8"), cast: [m("#34D399", 68, 0.22), m("#38BDF8", 56, 0.8)])
         case .agentClaude, .agentCodex, .agentGemini, .agentAntigravity, .agentCopilot,
              .agentMuse, .agentOpenCode, .agentAmp, .agentHermes:
-            // the agent's own Sandroid, at work, with a white one watching
-            let c = page.agentColor ?? "#3B9EFF"
-            return .init(color: Color(hex: c), cast: [m(c, 58, 0.2, state: .working, roams: false), m("#F5F6F8", 44, 0.8)])
+            let c = page.agentColor ?? "#10B981"
+            return .init(color: Color(hex: c), cast: [m(c, 70, 0.22, state: .working, roams: false), m("#34D399", 56, 0.8)])
         case .general:
-            return .init(color: Color(hex: "#8E939C"), cast: [m("#F5F6F8", 60, 0.4, outfit: .scarf), m("#FB923C", 46, 0.85)])
+            return .init(color: Color(hex: "#10B981"), cast: [m("#34D399", 72, 0.36), m("#22D3EE", 54, 0.84)])
         case .pills:
-            return .init(color: Color(hex: "#F5A524"), cast: [m("#F5A524", 44, 0.05), m("#3B9EFF", 44, 0.3), m("#34D399", 44, 0.55),
-                                                               m("#E07950", 44, 0.8), m("#A78BFA", 44, 1)])
+            return .init(color: Color(hex: "#10B981"), cast: [m("#34D399", 62, 0.14), m("#38BDF8", 52, 0.45), m("#F59E0B", 50, 0.74), m("#818CF8", 48, 0.96)])
         case .agents:
-            return .init(color: Color(hex: "#3B9EFF"), cast: [m("#3B9EFF", 56, 0.1, state: .working, roams: false),
-                                                               m("#E07950", 50, 0.5, state: .thinking, roams: false),
-                                                               m("#34D399", 50, 0.9)])
+            return .init(color: Color(hex: "#38BDF8"), cast: [m("#34D399", 68, 0.15, state: .working, roams: false),
+                                                               m("#38BDF8", 56, 0.54, state: .thinking, roams: false),
+                                                               m("#14B8A6", 52, 0.9)])
         case .chat:
-            return .init(color: Color(hex: "#E07950"), cast: [m("#E07950", 58, 0.3, state: .thinking, roams: false), m("#F5F6F8", 48, 0.85)])
+            return .init(color: Color(hex: "#10B981"), cast: [m("#34D399", 72, 0.3, state: .thinking, roams: false), m("#22D3EE", 56, 0.84)])
         case .integrations:
-            return .init(color: Color(hex: "#7C5CFF"), cast: [m("#7C5CFF", 54, 0.15), m("#22D3EE", 46, 0.55), m("#F7B32B", 42, 0.95)])
+            return .init(color: Color(hex: "#14B8A6"), cast: [m("#34D399", 68, 0.18), m("#22D3EE", 56, 0.56), m("#F59E0B", 50, 0.94)])
         case .voice:
-            return .init(color: Color(hex: "#F97316"), cast: [m("#F97316", 60, 0.3), m("#F5F6F8", 48, 0.85, outfit: .roundGlasses)])
+            return .init(color: Color(hex: "#10B981"), cast: [m("#34D399", 72, 0.3), m("#22D3EE", 56, 0.84)])
         case .shortcuts:
-            return .init(color: Color(hex: "#6366F1"), cast: [m("#6366F1", 56, 0.2, outfit: .sunglasses), m("#F5F6F8", 46, 0.8)])
+            return .init(color: Color(hex: "#38BDF8"), cast: [m("#34D399", 68, 0.22), m("#818CF8", 56, 0.8)])
         case .mailOverview:
-            return .init(color: Color(hex: "#2F8CFF"), cast: [m("#2F8CFF", 58, 0.2, state: .working), m("#F5F6F8", 46, 0.7), m("#F5A524", 40, 1)])
+            return .init(color: Color(hex: "#38BDF8"), cast: [m("#34D399", 70, 0.2, state: .working), m("#38BDF8", 56, 0.68), m("#F59E0B", 50, 0.96)])
         case .mailRules:
-            return .init(color: Color(hex: "#34D399"), cast: [m("#34D399", 56, 0.3, outfit: .roundGlasses), m("#8E939C", 46, 0.85)])
+            return .init(color: Color(hex: "#10B981"), cast: [m("#34D399", 68, 0.3), m("#14B8A6", 54, 0.84)])
         case .mailBanned:
-            return .init(color: Color(hex: "#FF453A"), cast: [m("#FF453A", 54, 0.25, outfit: .sunglasses), m("#F5F6F8", 44, 0.8, state: .sleeping, roams: false)])
+            return .init(color: Color(hex: "#F87171"), cast: [m("#F87171", 66, 0.26), m("#34D399", 54, 0.8, state: .sleeping, roams: false)])
         case .mailVIP:
-            return .init(color: Color(hex: "#F5A524"), cast: [m("#F5A524", 60, 0.3, outfit: .crown), m("#2F8CFF", 46, 0.85)])
+            return .init(color: Color(hex: "#F59E0B"), cast: [m("#34D399", 70, 0.28), m("#F59E0B", 56, 0.82)])
         case .memorySearch:
-            return .init(color: Color(hex: "#22D3EE"), cast: [
-                m("#22D3EE", 60, 0.2, state: .thinking, roams: false),
-                m("#3B9EFF", 50, 0.6, outfit: .roundGlasses),
-                m("#A78BFA", 42, 0.95)
-            ])
+            return .init(color: Color(hex: "#22D3EE"), cast: [m("#34D399", 70, 0.2, state: .thinking, roams: false), m("#22D3EE", 56, 0.62), m("#818CF8", 50, 0.94)])
         case .memoryGraph:
-            return .init(color: Color(hex: "#22D3EE"), cast: [
-                m("#22D3EE", 56, 0.15),
-                m("#FB923C", 46, 0.5, outfit: .crown),
-                m("#34D399", 44, 0.9)
-            ])
+            return .init(color: Color(hex: "#22D3EE"), cast: [m("#34D399", 68, 0.18), m("#22D3EE", 56, 0.56), m("#14B8A6", 50, 0.92)])
         case .memoryRecurrences:
-            return .init(color: Color(hex: "#22D3EE"), cast: [
-                m("#22D3EE", 54, 0.3, state: .thinking, roams: false),
-                m("#F7B32B", 44, 0.75),
-                m("#F5F6F8", 40, 1, outfit: .beanie)
-            ])
+            return .init(color: Color(hex: "#14B8A6"), cast: [m("#34D399", 68, 0.26, state: .thinking, roams: false), m("#F59E0B", 54, 0.72), m("#22D3EE", 50, 0.96)])
         case .sandroidsResults:
-            return .init(color: Color(hex: "#A78BFA"), cast: [
-                m("#A78BFA", 56, 0.25, outfit: .roundGlasses, state: .thinking, roams: false),
-                m("#22D3EE", 46, 0.7),
-                m("#F5F6F8", 40, 1, outfit: .scarf)
-            ])
+            return .init(color: Color(hex: "#10B981"), cast: [m("#34D399", 68, 0.25, state: .thinking, roams: false), m("#22D3EE", 54, 0.7), m("#818CF8", 50, 0.96)])
         case .sandroidsCloud:
-            return .init(color: Color(hex: "#60A5FA"), cast: [
-                m("#60A5FA", 58, 0.25, outfit: .roundGlasses, state: .working),
-                m("#F5F6F8", 46, 0.65, state: .sleeping, roams: false),
-                m("#22D3EE", 40, 1)
-            ])
+            return .init(color: Color(hex: "#38BDF8"), cast: [m("#34D399", 70, 0.24, state: .working), m("#38BDF8", 56, 0.66, state: .sleeping, roams: false), m("#22D3EE", 50, 0.96)])
         case .sandroidsTelegram:
-            return .init(color: Color(hex: "#2AABEE"), cast: [
-                m("#2AABEE", 58, 0.2, outfit: .captainHat, state: .working),
-                m("#F5F6F8", 46, 0.6),
-                m("#F7B32B", 40, 0.95, outfit: .beanie)
-            ])
+            return .init(color: Color(hex: "#2AABEE"), cast: [m("#34D399", 70, 0.22, state: .working), m("#2AABEE", 56, 0.64), m("#F59E0B", 50, 0.94)])
         case .sandroidsTeam:
-            return .init(color: Color(hex: "#A78BFA"), cast: [
-                m("#22D3EE", 58, 0.2, outfit: .roundGlasses, state: .working),
-                m("#F472B6", 48, 0.55, outfit: .bow),
-                m("#F7B32B", 44, 0.85, outfit: .beanie),
-                m("#34D399", 40, 1, state: .sleeping, roams: false)
-            ])
+            return .init(color: Color(hex: "#10B981"), cast: [m("#34D399", 70, 0.2, state: .working), m("#22D3EE", 56, 0.56), m("#F59E0B", 52, 0.86)])
         case .memoryUsage:
-            return .init(color: Color(hex: "#22D3EE"), cast: [
-                m("#22D3EE", 56, 0.2, state: .working),
-                m("#34D399", 46, 0.6, outfit: .roundGlasses),
-                m("#F7B32B", 40, 0.95)
-            ])
+            return .init(color: Color(hex: "#22D3EE"), cast: [m("#34D399", 68, 0.2, state: .working), m("#22D3EE", 54, 0.62), m("#F59E0B", 50, 0.94)])
         case .crew:
-            return .init(color: Color(hex: "#F472B6"), cast: [
-                m("#FF7A1A", 58, 0.15, outfit: .crown, state: .working),
-                m("#3B9EFF", 48, 0.4, outfit: .partyHat),
-                m("#34D399", 46, 0.62, outfit: .captainHat),
-                m("#F472B6", 44, 0.85, outfit: .bow),
-                m("#FACC15", 40, 1, outfit: .headset)
-            ])
+            return .init(color: Color(hex: "#10B981"), cast: [m("#34D399", 72, 0.16, state: .working), m("#38BDF8", 56, 0.44), m("#14B8A6", 54, 0.70), m("#F59E0B", 50, 0.94)])
         case .plans:
-            return .init(color: Color(hex: "#A78BFA"), cast: [
-                m("#60A5FA", 56, 0.2, outfit: .crown, state: .working),
-                m("#F472B6", 46, 0.6, outfit: .captainHat),
-                m("#34D399", 40, 0.9)
-            ])
+            return .init(color: Color(hex: "#10B981"), cast: [m("#34D399", 72, 0.22, state: .working), m("#14B8A6", 56, 0.62), m("#38BDF8", 50, 0.92)])
         case .memorySettings:
-            return .init(color: Color(hex: "#22D3EE"), cast: [
-                m("#22D3EE", 58, 0.25, outfit: .roundGlasses),
-                m("#8E939C", 46, 0.8, state: .sleeping, roams: false)
-            ])
+            return .init(color: Color(hex: "#22D3EE"), cast: [m("#34D399", 70, 0.25), m("#64748B", 54, 0.82, state: .sleeping, roams: false)])
         }
     }
 }
@@ -417,11 +394,11 @@ struct HubHero<Trailing: View>: View {
         ZStack(alignment: .bottomTrailing) {
             HubHeroBackdrop(color: theme.color, light: light)
                 .allowsHitTesting(false)
-            HubSandroidScene(cast: theme.cast, range: 0...1)
+            HubSandroidScene(cast: theme.cast, range: 0.04...0.96)
                 .id(page)
-                .frame(width: compact ? 280 : 340, height: compact ? 92 : 128)
+                .frame(width: compact ? 290 : 350, height: compact ? 104 : 138)
                 .padding(.trailing, 18)
-                .padding(.bottom, 6)
+                .padding(.bottom, 8)
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(title)
@@ -447,7 +424,16 @@ struct HubHero<Trailing: View>: View {
         }
         .frame(height: compact ? 116 : 170)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(theme.color.opacity(0.16)))
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [theme.color.opacity(0.36), Color(hex: "#273140").opacity(0.95), theme.color.opacity(0.18)],
+                        startPoint: .topLeading, endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1
+                )
+        )
         // The light follows the pointer over the band.
         .onContinuousHover { phase in
             switch phase {
@@ -468,21 +454,16 @@ extension HubHero where Trailing == EmptyView {
     }
 }
 
-/// The light and the particles of a band, moved frame by frame without redrawing the page: the
-/// pointer is written here by the hover handler and read by the canvas.
+/// Drives SAN's interactive Obsidian Blueprint Grid, live telemetry signal ribbons,
+/// and gliding data-packet pulses without SwiftUI view invalidations.
 @MainActor
 final class HubHeroLight: ObservableObject {
-    struct Particle {
-        var x: CGFloat, y: CGFloat
-        /// Drift, in points per second.
-        var vx: CGFloat, vy: CGFloat
-        /// Push from the pointer, fading.
-        var px: CGFloat = 0, py: CGFloat = 0
-        var radius: CGFloat
-        var phase: CGFloat
-        /// 0.4 (far, slow, dim) to 1 (near, fast, bright).
-        var depth: CGFloat
-        var white: Bool
+    struct DataPulse {
+        var x: CGFloat
+        var row: Int
+        var speed: CGFloat
+        var length: CGFloat
+        var bright: Bool
     }
 
     /// The pointer over the band, nil when it is elsewhere.
@@ -490,75 +471,82 @@ final class HubHeroLight: ObservableObject {
     private(set) var position: CGPoint?
     /// 0 → 1 while the pointer is over the band.
     private(set) var strength: CGFloat = 0
-    private(set) var particles: [Particle] = []
+    private(set) var pulses: [DataPulse] = []
     private var size: CGSize = .zero
     private var last = CACurrentMediaTime()
     let start = CACurrentMediaTime()
 
     func step(size: CGSize) {
         let now = CACurrentMediaTime()
-        let dt = CGFloat(min(0.05, max(0, now - last)))
+        let dt = CGFloat(min(0.08, max(0, now - last)))
         last = now
         if size != self.size { reset(size) }
 
         if let target {
             let from = position ?? target
-            let k = min(1, dt * 9)
+            let k = min(1, dt * 10)
             position = CGPoint(x: from.x + (target.x - from.x) * k, y: from.y + (target.y - from.y) * k)
-            strength = min(1, strength + dt * 3.5)
+            strength = min(1, strength + dt * 4.0)
         } else {
-            strength = max(0, strength - dt * 1.6)
+            strength = max(0, strength - dt * 2.0)
         }
 
-        let t = CGFloat(now - start)
-        for i in particles.indices {
-            var p = particles[i]
-            // The pointer pushes the particles near it away.
+        let stepY: CGFloat = 24
+        let rows = max(2, Int(size.height / stepY))
+        for i in pulses.indices {
+            var p = pulses[i]
+            var boost: CGFloat = 1.0
             if let pos = position, strength > 0.01 {
-                let dx = p.x - pos.x, dy = p.y - pos.y
-                let d = max(1, hypot(dx, dy))
-                if d < 120 {
-                    let push = pow(1 - d / 120, 2) * 220 * strength * p.depth
-                    p.px += dx / d * push * dt
-                    p.py += dy / d * push * dt
-                }
+                let py = CGFloat(p.row) * stepY
+                let d = hypot(p.x - pos.x, py - pos.y)
+                if d < 140 { boost = 1.0 + (1 - d / 140) * 1.4 * strength }
             }
-            p.px *= max(0, 1 - dt * 2.2)
-            p.py *= max(0, 1 - dt * 2.2)
-            p.x += (p.vx + sin(t * 0.7 + p.phase) * 5 * p.depth) * dt + p.px * dt * 6
-            p.y += p.vy * dt + p.py * dt * 6
-            // Out of the band: back in on the other side.
-            if p.y < -6 { p.y = size.height + 6; p.x = CGFloat.random(in: 0...max(1, size.width)) }
-            if p.y > size.height + 8 { p.y = -4 }
-            if p.x < -8 { p.x = size.width + 6 }
-            if p.x > size.width + 8 { p.x = -6 }
-            particles[i] = p
+            p.x += p.speed * boost * dt
+            if p.x - p.length > size.width + 24 {
+                p.x = -CGFloat.random(in: 20...140)
+                p.row = Int.random(in: 1..<rows)
+                p.speed = CGFloat.random(in: 28...74)
+                p.length = CGFloat.random(in: 18...46)
+                p.bright = Int.random(in: 0..<3) == 0
+            }
+            pulses[i] = p
         }
     }
 
     private func reset(_ size: CGSize) {
         self.size = size
-        let count = Int(min(110, max(18, size.width * size.height / 3600)))
-        particles = (0..<count).map { _ in
-            let depth = CGFloat.random(in: 0.4...1)
-            return Particle(x: .random(in: 0...max(1, size.width)), y: .random(in: 0...max(1, size.height)),
-                            vx: CGFloat.random(in: -3...3) * depth, vy: CGFloat.random(in: -13 ... -3) * depth,
-                            radius: .random(in: 0.5...1.5) * (0.6 + depth * 0.7),
-                            phase: .random(in: 0...(2 * .pi)), depth: depth, white: Int.random(in: 0..<9) == 0)
+        let stepY: CGFloat = 24
+        let rows = max(2, Int(size.height / stepY))
+        let count = Int(min(18, max(5, size.width / 58)))
+        pulses = (0..<count).map { _ in
+            DataPulse(
+                x: .random(in: -40...max(40, size.width)),
+                row: Int.random(in: 1..<rows),
+                speed: .random(in: 28...74),
+                length: .random(in: 18...46),
+                bright: Int.random(in: 0..<3) == 0
+            )
         }
     }
 }
 
-/// A band's background: an ultra deep black, the page's colour as a glow that breathes in a
-/// corner, and particles drifting up all the time, pushed away by the pointer and brighter near it.
+/// SAN Architectural Telemetry Backdrop: Obsidian Slate precision blueprint grid,
+/// magnetic cursor lens, dual live harmonic signal ribbons, gliding data-packet pulses,
+/// and an illuminated stage horizon line for articulated Sandroid droids.
 struct HubHeroBackdrop: View {
     let color: Color
     let light: HubHeroLight
     var cornerRadius: CGFloat = 18
     @Environment(\.hubVisible) private var visible
 
+    private static let baseGradientColors: [Color] = [
+        Color(hex: "#101720"), Color(hex: "#0C1219"), Color(hex: "#0A1314")
+    ]
+    private static let pulseBrightTint = Color(hex: "#A7F3D0")
+
     var body: some View {
-        TimelineView(.animation(paused: !visible)) { timeline in
+        TimelineView(.animation(minimumInterval: SandroidFrameClock.interval(fps: 12),
+                                paused: !visible)) { timeline in
             let frame = timeline.date
             Canvas { context, size in
                 _ = frame
@@ -566,65 +554,233 @@ struct HubHeroBackdrop: View {
                 let rect = CGRect(origin: .zero, size: size)
                 let t = CGFloat(CACurrentMediaTime() - light.start)
 
-                // The black, deeper than the card around it.
-                context.fill(Path(rect), with: .color(Color(hex: "#020203")))
-                // The page's colour, low in the opposite corner and breathing in the top one.
+                // 1. Obsidian Slate directional architectural base
                 context.fill(Path(rect), with: .linearGradient(
-                    Gradient(colors: [color.opacity(0.10), .clear]),
-                    startPoint: CGPoint(x: size.width, y: 0), endPoint: CGPoint(x: size.width * 0.35, y: size.height)))
-                let breath = 0.85 + 0.15 * sin(t * 0.9)
-                context.fill(Path(rect), with: .radialGradient(
-                    Gradient(colors: [color.opacity(0.30 * breath), color.opacity(0.08), .clear]),
-                    center: CGPoint(x: size.width * 0.92, y: -size.height * 0.15),
-                    startRadius: 0, endRadius: max(size.width, size.height) * 0.55 * breath))
+                    Gradient(colors: Self.baseGradientColors),
+                    startPoint: CGPoint(x: 0, y: 0),
+                    endPoint: CGPoint(x: size.width, y: size.height)
+                ))
 
-                // The particles.
-                for p in light.particles {
-                    var alpha = (0.22 + 0.5 * (0.5 + 0.5 * sin(t * (1.2 + p.depth) + p.phase))) * p.depth
-                    var radius = p.radius
-                    if let pos = light.position, light.strength > 0.01 {
-                        let d = hypot(p.x - pos.x, p.y - pos.y)
-                        if d < 200 {
-                            let near = (1 - d / 200) * light.strength
-                            alpha += near * 0.6
-                            radius *= 1 + near * 0.8
+                // 2. Subtle directional SAN accent wash (structured, never muddy orange fog)
+                context.fill(Path(rect), with: .linearGradient(
+                    Gradient(colors: [color.opacity(0.14), color.opacity(0.03), .clear]),
+                    startPoint: CGPoint(x: size.width, y: 0),
+                    endPoint: CGPoint(x: size.width * 0.25, y: size.height * 0.9)
+                ))
+                context.fill(Path(rect), with: .linearGradient(
+                    Gradient(colors: [color.opacity(0.08), .clear]),
+                    startPoint: CGPoint(x: 0, y: size.height),
+                    endPoint: CGPoint(x: size.width * 0.45, y: 0)
+                ))
+
+                // 3. Precision 24pt Blueprint Grid
+                let step: CGFloat = 24
+                var grid = Path()
+                var gx = step
+                while gx < size.width {
+                    grid.move(to: CGPoint(x: gx, y: 0))
+                    grid.addLine(to: CGPoint(x: gx, y: size.height))
+                    gx += step
+                }
+                var gy = step
+                while gy < size.height {
+                    grid.move(to: CGPoint(x: 0, y: gy))
+                    grid.addLine(to: CGPoint(x: size.width, y: gy))
+                    gy += step
+                }
+                context.stroke(grid, with: .color(Color.white.opacity(0.032)), lineWidth: 0.75)
+
+                // 4. Interactive Magnetic Telemetry Lens + Illuminated Grid Intersections
+                let pos = light.position
+                let str = light.strength
+                if let pos, str > 0.01 {
+                    let lensR: CGFloat = 170
+                    context.fill(Path(rect), with: .radialGradient(
+                        Gradient(colors: [color.opacity(0.18 * str), color.opacity(0.04 * str), .clear]),
+                        center: pos, startRadius: 0, endRadius: lensR
+                    ))
+                    // Subtle concentric sonar rings around hover pointer
+                    for ring in [34.0, 68.0] {
+                        let pulseR = CGFloat(ring) + sin(t * 2.4) * 3.0
+                        let ringPath = Path(ellipseIn: CGRect(x: pos.x - pulseR, y: pos.y - pulseR, width: pulseR * 2, height: pulseR * 2))
+                        context.stroke(ringPath, with: .color(color.opacity(0.16 * str)), lineWidth: 0.8)
+                    }
+                }
+
+                // Crisp architectural crosshairs at 48pt grid nodes (batched into 1 path for static nodes!)
+                var staticCrosses = Path()
+                var xPos = step
+                while xPos < size.width {
+                    var yPos = step
+                    while yPos < size.height {
+                        let major = (Int(xPos / step) % 2 == 0) && (Int(yPos / step) % 2 == 0)
+                        var boost: CGFloat = 0
+                        if let pos, str > 0.01 {
+                            let dx = xPos - pos.x
+                            let dy = yPos - pos.y
+                            let d2 = dx * dx + dy * dy
+                            if d2 < 22500 { boost = (1 - sqrt(d2) / 150) * str }
+                        }
+                        if boost > 0.12 {
+                            let arm: CGFloat = major ? 2.4 : 1.8
+                            var cross = Path()
+                            cross.move(to: CGPoint(x: xPos - arm, y: yPos))
+                            cross.addLine(to: CGPoint(x: xPos + arm, y: yPos))
+                            cross.move(to: CGPoint(x: xPos, y: yPos - arm))
+                            cross.addLine(to: CGPoint(x: xPos, y: yPos + arm))
+                            context.stroke(cross, with: .color(color.opacity(0.18 + 0.55 * boost)), lineWidth: 0.9)
+                        } else if major {
+                            let arm: CGFloat = 2.4
+                            staticCrosses.move(to: CGPoint(x: xPos - arm, y: yPos))
+                            staticCrosses.addLine(to: CGPoint(x: xPos + arm, y: yPos))
+                            staticCrosses.move(to: CGPoint(x: xPos, y: yPos - arm))
+                            staticCrosses.addLine(to: CGPoint(x: xPos, y: yPos + arm))
+                        }
+                        yPos += step
+                    }
+                    xPos += step
+                }
+                context.stroke(staticCrosses, with: .color(Color.white.opacity(0.075)), lineWidth: 0.9)
+
+                // 5. Dual Live Harmonic Signal Ribbons (sleek flowing telemetry curves)
+                let horizonY = size.height - 12
+                for waveIdx in 0..<2 {
+                    let isFront = waveIdx == 1
+                    let amp: CGFloat = isFront ? 10 : 15
+                    let freq: CGFloat = isFront ? 0.014 : 0.0095
+                    let speed: CGFloat = isFront ? 1.35 : -0.85
+                    let baseY = size.height * (isFront ? 0.72 : 0.62)
+                    var curve = Path()
+                    var fillPath = Path()
+                    let samples = max(24, Int(size.width / 10))
+                    for i in 0...samples {
+                        let px = CGFloat(i) / CGFloat(samples) * size.width
+                        let fadeRight = min(1, max(0, (px / max(1, size.width) - 0.12) / 0.45))
+                        let wave = sin(px * freq + t * speed) * amp + cos(px * freq * 1.9 - t * speed * 0.7) * (amp * 0.35)
+                        let py = baseY + wave * (0.35 + 0.65 * fadeRight)
+                        if i == 0 {
+                            curve.move(to: CGPoint(x: px, y: py))
+                            fillPath.move(to: CGPoint(x: px, y: size.height))
+                            fillPath.addLine(to: CGPoint(x: px, y: py))
+                        } else {
+                            curve.addLine(to: CGPoint(x: px, y: py))
+                            fillPath.addLine(to: CGPoint(x: px, y: py))
                         }
                     }
-                    let tint = p.white ? Color.white : color
-                    let dot = CGRect(x: p.x - radius, y: p.y - radius, width: radius * 2, height: radius * 2)
-                    if radius > 1.1 {
-                        // A soft halo around the bigger ones.
-                        context.fill(Path(ellipseIn: dot.insetBy(dx: -radius * 1.6, dy: -radius * 1.6)),
-                                     with: .color(tint.opacity(min(1, alpha) * 0.12)))
-                    }
-                    context.fill(Path(ellipseIn: dot), with: .color(tint.opacity(min(1, alpha))))
+                    fillPath.addLine(to: CGPoint(x: size.width, y: size.height))
+                    fillPath.closeSubpath()
+                    context.fill(fillPath, with: .linearGradient(
+                        Gradient(colors: [color.opacity(isFront ? 0.11 : 0.06), .clear]),
+                        startPoint: CGPoint(x: 0, y: baseY - amp),
+                        endPoint: CGPoint(x: 0, y: size.height)
+                    ))
+                    context.stroke(curve, with: .linearGradient(
+                        Gradient(colors: [.clear, color.opacity(isFront ? 0.34 : 0.18), color.opacity(isFront ? 0.46 : 0.24)]),
+                        startPoint: CGPoint(x: 0, y: baseY),
+                        endPoint: CGPoint(x: size.width, y: baseY)
+                    ), lineWidth: isFront ? 1.25 : 0.9)
                 }
+
+                // 6. Gliding Data-Packet Pulses along horizontal grid tracks
+                for p in light.pulses {
+                    let py = CGFloat(p.row) * step
+                    guard py > 4 && py < size.height - 6 else { continue }
+                    let trail = CGRect(x: p.x - p.length, y: py - 0.75, width: p.length, height: 1.5)
+                    let tint = p.bright ? Self.pulseBrightTint : color
+                    context.fill(Path(roundedRect: trail, cornerRadius: 0.75), with: .linearGradient(
+                        Gradient(colors: [.clear, tint.opacity(p.bright ? 0.48 : 0.32)]),
+                        startPoint: CGPoint(x: trail.minX, y: py),
+                        endPoint: CGPoint(x: trail.maxX, y: py)
+                    ))
+                    let head = CGRect(x: p.x - 1.5, y: py - 1.5, width: 3, height: 3)
+                    context.fill(Path(ellipseIn: head), with: .color(tint.opacity(p.bright ? 0.85 : 0.6)))
+                }
+
+                // 7. Crisp Illuminated Stage Horizon Baseline + Subtle Top Edge Highlight
+                var baseLine = Path()
+                baseLine.move(to: CGPoint(x: 16, y: horizonY))
+                baseLine.addLine(to: CGPoint(x: size.width - 16, y: horizonY))
+                context.stroke(baseLine, with: .linearGradient(
+                    Gradient(colors: [.clear, color.opacity(0.28), color.opacity(0.45), .clear]),
+                    startPoint: CGPoint(x: 16, y: horizonY),
+                    endPoint: CGPoint(x: size.width - 16, y: horizonY)
+                ), lineWidth: 1)
+
+                var topRim = Path()
+                topRim.move(to: CGPoint(x: 24, y: 0.5))
+                topRim.addLine(to: CGPoint(x: size.width - 24, y: 0.5))
+                context.stroke(topRim, with: .linearGradient(
+                    Gradient(colors: [.clear, color.opacity(0.45), Color.white.opacity(0.22), .clear]),
+                    startPoint: CGPoint(x: 24, y: 0.5),
+                    endPoint: CGPoint(x: size.width - 24, y: 0.5)
+                ), lineWidth: 1)
             }
         }
     }
 }
 
-/// A card in a colour (the Notetaker's, a setup to do): the bands' deep black, their particles
-/// and their light following the pointer.
+/// Lightweight static Obsidian Slate + Blueprint Grid card surface (zero TimelineView / 0% idle CPU).
+struct HubStaticTelemetryBackdrop: View {
+    let color: Color
+
+    private static let baseColors: [Color] = [
+        Color(hex: "#101720"), Color(hex: "#0C1219"), Color(hex: "#0A1314")
+    ]
+
+    var body: some View {
+        Canvas { context, size in
+            let rect = CGRect(origin: .zero, size: size)
+            context.fill(Path(rect), with: .linearGradient(
+                Gradient(colors: Self.baseColors),
+                startPoint: .zero,
+                endPoint: CGPoint(x: size.width, y: size.height)
+            ))
+            context.fill(Path(rect), with: .linearGradient(
+                Gradient(colors: [color.opacity(0.14), color.opacity(0.03), .clear]),
+                startPoint: CGPoint(x: size.width, y: 0),
+                endPoint: CGPoint(x: size.width * 0.25, y: size.height * 0.9)
+            ))
+            let step: CGFloat = 24
+            var grid = Path()
+            var gx = step
+            while gx < size.width {
+                grid.move(to: CGPoint(x: gx, y: 0))
+                grid.addLine(to: CGPoint(x: gx, y: size.height))
+                gx += step
+            }
+            var gy = step
+            while gy < size.height {
+                grid.move(to: CGPoint(x: 0, y: gy))
+                grid.addLine(to: CGPoint(x: size.width, y: gy))
+                gy += step
+            }
+            context.stroke(grid, with: .color(Color.white.opacity(0.028)), lineWidth: 0.75)
+
+            var topRim = Path()
+            topRim.move(to: CGPoint(x: 20, y: 0.5))
+            topRim.addLine(to: CGPoint(x: size.width - 20, y: 0.5))
+            context.stroke(topRim, with: .linearGradient(
+                Gradient(colors: [.clear, color.opacity(0.36), Color.white.opacity(0.16), .clear]),
+                startPoint: CGPoint(x: 20, y: 0.5),
+                endPoint: CGPoint(x: size.width - 20, y: 0.5)
+            ), lineWidth: 1)
+        }
+    }
+}
+
+/// A card in a colour (the Notetaker's, a setup to do): Obsidian Slate blueprint telemetry surface.
 struct HubGlowCard<Content: View>: View {
     let color: Color
     var padding: CGFloat = 20
     @ViewBuilder var content: () -> Content
-    @StateObject private var light = HubHeroLight()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) { content() }
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(HubHeroBackdrop(color: color, light: light, cornerRadius: 14).allowsHitTesting(false))
+            .background(HubStaticTelemetryBackdrop(color: color).allowsHitTesting(false))
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(color.opacity(0.18)))
-            .onContinuousHover { phase in
-                switch phase {
-                case .active(let point): light.target = point
-                case .ended:             light.target = nil
-                }
-            }
     }
 }
 
@@ -632,7 +788,7 @@ struct HubGlowCard<Content: View>: View {
 struct HubEmptyState: View {
     let text: String
     var state: BotState = .sleeping
-    var color = "#F5F6F8"
+    var color = "#34D399"
 
     var body: some View {
         VStack(spacing: 10) {

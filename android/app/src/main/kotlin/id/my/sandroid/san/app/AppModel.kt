@@ -105,6 +105,8 @@ class AppModel(private val context: Context) : LinkListener {
     private val probeExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "san-probe").apply { isDaemon = true } }
     /** Which way the link reaches the computer now (null until connected), and why the relay failed, if it did. */
     var route by mutableStateOf<id.my.sandroid.san.link.Route?>(null); private set
+    /** True when the active encrypted link is running over ADB USB loopback (prioritized over LAN). */
+    var isUsbConnected by mutableStateOf(false); private set
     var relayIssue by mutableStateOf(id.my.sandroid.san.link.RelayIssue.NONE); private set
     private val transport = id.my.sandroid.san.link.TransportPolicy({ currentPairing?.relay != null && settings.useRelay })
     @Volatile private var fallback: id.my.sandroid.san.link.FallbackConnector? = null
@@ -624,22 +626,35 @@ class AppModel(private val context: Context) : LinkListener {
         restartLink(q)
     }
 
-    /** A link for this pairing: the direct connection, and the relay behind it when the pairing has one and the user allows it. */
+    /** A link for this pairing: USB loopback first, then LAN Wi-Fi, then optional relay. */
     private fun newLink(p: PairingPayload): LinkClient {
-        val lan = PinnedTls.connector(p)
+        val direct = PinnedTls.usbFirstConnector(p) { usb ->
+            main.post { isUsbConnected = usb }
+        }
         val relay = p.relay
         fallback?.stop()
         val connector: Connector = if (relay != null && settings.useRelay) {
             val rc = id.my.sandroid.san.link.RelayConnector(relay)
             relayConnector = rc
-            id.my.sandroid.san.link.FallbackConnector(lan, rc, transport, onRoute = { r -> main.post { route = r } }).also { fallback = it }
+            id.my.sandroid.san.link.FallbackConnector(direct, rc, transport, onRoute = { r ->
+                main.post {
+                    route = r
+                    if (r == id.my.sandroid.san.link.Route.RELAY) isUsbConnected = false
+                }
+            }).also { fallback = it }
         } else {
             relayConnector = null
             fallback = null
             route = null
-            lan
+            direct
         }
-        return LinkClient(p, Build.MODEL ?: "Android", this, connector = connector)
+        return LinkClient(
+            p,
+            Build.MODEL ?: "Android",
+            this,
+            connector = connector,
+            usbUpgradeCheck = { PinnedTls.isUsbTunnelReachable(p) },
+        )
     }
 
     private fun restartLink(p: PairingPayload) {
@@ -881,6 +896,7 @@ class AppModel(private val context: Context) : LinkListener {
             pushGlance() // the Usage Ring says to turn it on
             if (Protocol.CAP_SERVICES !in caps) services = emptyList()
             if (Protocol.CAP_CLIPBOARD in caps) syncHub.syncAllToMac()
+            if (Protocol.CAP_SCREEN in caps) syncHub.refreshControlReady()
             notifier.forceUpdateOngoing(this)
         }
     }

@@ -668,9 +668,16 @@ class SyncHubStore(
         val ready = PhoneControlService.isReady
         main.post {
             remoteControlReady = ready
-            if (screenMirrorActive) {
-                linkProvider()?.sendScreenState(true, ScreenMirrorService.lastWidth, ScreenMirrorService.lastHeight, ready, null)
+            if (ready && screenError?.contains("Accessibility", ignoreCase = true) == true) {
+                screenError = null
             }
+            linkProvider()?.sendScreenState(
+                screenMirrorActive,
+                ScreenMirrorService.lastWidth,
+                ScreenMirrorService.lastHeight,
+                ready,
+                if (ready) null else screenError,
+            )
         }
     }
 
@@ -698,7 +705,7 @@ class SyncHubStore(
     }
 
     fun onRemoteScreenInput(msg: ServerMsg.ScreenInput) {
-        if (!PhoneControlService.handleInput(msg)) {
+        if (!PhoneControlService.isReady) {
             linkProvider()?.sendScreenState(
                 screenMirrorActive,
                 ScreenMirrorService.lastWidth,
@@ -706,7 +713,11 @@ class SyncHubStore(
                 false,
                 "Enable SAN Remote Control in Android Accessibility Settings to control touch/keyboard.",
             )
+            return
         }
+        // Service is enabled & connected: execute on main thread without falsely flipping controlReady=false
+        // if an individual text/key action had no focused EditText.
+        PhoneControlService.handleInput(msg)
     }
 
     fun setScreenMirrorState(active: Boolean, width: Int, height: Int, error: String?) {

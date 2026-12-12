@@ -33,6 +33,7 @@ struct IslandViewContent: View {
         case .cleanStorage: CleanStorageIslandView(state: state)
         case .clips: ClipsIslandView(state: state)
         case .totp: TOTPIslandView(state: state)
+        case .tempMail: TempMailIslandView(state: state)
         case .devTools: DevToolsIslandView(state: state)
         case .passwords: PasswordsIslandView(state: state)
         case .phone: PhoneIslandView(state: state)
@@ -97,6 +98,18 @@ struct OverviewView: View {
         ZStack(alignment: .topLeading) {
             CardBackground(wash: nil)
 
+            // Crisp Obsidian Slate avatar frame behind Sandroid (matches prototype Home card!)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(SanTokens.surfaceElevated.opacity(0.85))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(SanTokens.border.opacity(0.9), lineWidth: 1)
+                )
+                .frame(width: 74, height: 78)
+                .padding(.leading, 14)
+                .padding(.top, 12)
+                .allowsHitTesting(false)
+
             // Title row + ticker stacked (or integration card)
             if let agent = agent {
                 if agent.isIntegration {
@@ -136,7 +149,7 @@ struct OverviewView: View {
                         }
                         .padding(.top, 6)
                         .padding(.leading, 108)
-                        .padding(.trailing, 36)
+                        .padding(.trailing, 98)
 
                         // Several sessions share the pill: one line each, instead of the steps.
                         Group {
@@ -203,15 +216,35 @@ struct OverviewView: View {
                 || agent?.id == SandoroController.pillId
             #endif
             if !hideJumpButton {
-                Button(action: { openAgentTarget(agent) }) {
-                    Image(systemName: "arrow.up.right")
-                        .font(.system(size: 8, weight: .medium))
-                        .foregroundColor(Color(hex: "#5F646D"))
-                        .frame(width: 16, height: 16)
-                        .background(Color.white.opacity(0.07))
-                        .clipShape(Circle())
+                HStack(spacing: 5) {
+                    Button {
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                            state.view = .wardrobe
+                        }
+                    } label: {
+                        Text("Wardrobe")
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .foregroundColor(SanTokens.accentBright)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(SanTokens.accentSoft)
+                            .overlay(Capsule().stroke(SanTokens.accentBorder, lineWidth: 0.8))
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Change Sandroid outfit")
+
+                    Button(action: { openAgentTarget(agent) }) {
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 8.5, weight: .semibold))
+                            .foregroundColor(SanTokens.textSecondary)
+                            .frame(width: 18, height: 18)
+                            .background(SanTokens.surfaceElevated)
+                            .overlay(Circle().stroke(SanTokens.border, lineWidth: 0.8))
+                            .clipShape(Circle())
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
                 .padding(.top, 8)
                 .padding(.trailing, 10)
                 .frame(maxWidth: .infinity, alignment: .trailing)
@@ -243,19 +276,28 @@ struct OverviewView: View {
             if state.islandPlacement.isCorner {
                 cornerBody
             } else {
-                // Top-aligned: a mail open in the Mail card makes the left card taller, downwards
-                // only; the pills on the right keep their place and their height (98 pt).
-                HStack(alignment: .top, spacing: 10) {
-                    // Left card: title row + ticker below + ↗ button overlay
-                    leftCard
-                        .frame(width: 322)
+                // Top-aligned cards: cleanly fill width & breathe naturally in both standard and enlarged mode.
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(alignment: .top, spacing: 10) {
+                        // Left card: Sandroid avatar frame + focused integration/agent card
+                        leftCard
+                            .frame(minWidth: 290, idealWidth: state.islandEnlarged ? 390 : 310, maxWidth: state.islandEnlarged ? .infinity : 314)
+                            .frame(height: state.islandEnlarged ? 124 : 104)
 
-                    // Right card: agent pills
-                    CardBackground(wash: nil) {
-                        AgentPillsView(state: state)
+                        // Right card: Active Pills grid with "All 17" shortcut
+                        CardBackground(wash: nil) {
+                            AgentPillsView(state: state)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .frame(height: state.islandEnlarged ? 124 : 104)
                     }
-                    .frame(height: 98)
+
+                    // When enlarged, surface quick-access SAN workspace tiles below Home instead of empty void!
+                    if state.islandEnlarged {
+                        EnlargedHomeQuickGrid(state: state)
+                    }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
         }
         .onChange(of: state.focusId) { _, new in
@@ -1072,7 +1114,7 @@ struct UploadView: View {
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 20)
-                .fill(Color(hex: "#0E0F11"))
+                .fill(SanTokens.surfaceElevated)
             // The dashes march at 20 pt/s and the border breathes at 0.9 rad/s, computed from the
             // clock on every display frame (it was a 20 Hz timer, visibly stepped). Runs only while
             // this is the open view.
@@ -1144,7 +1186,7 @@ struct UploadingView: View {
             ZStack(alignment: .topLeading) {
                 // Background: dark base
                 RoundedRectangle(cornerRadius: 20)
-                    .fill(Color(hex: "#141518"))
+                    .fill(SanTokens.surface)
 
                 // Permanent green radial wash — brighter at completion
                 RoundedRectangle(cornerRadius: 20)
@@ -2389,7 +2431,9 @@ struct IntegrationCardView: View {
                 .transition(.opacity)
             #endif
         } else if task.id == PillCatalog.systemMonitorPillId {
+            #if !APPSTORE
             SystemMonitorPillSummaryView()
+            #endif
         } else if agentSessionActive {
             // Active session view — reuse overview layout
             VStack(alignment: .leading, spacing: 0) {
@@ -2416,7 +2460,7 @@ struct IntegrationCardView: View {
                 }
                 .padding(.top, 6)
                 .padding(.leading, 108)
-                .padding(.trailing, 36)
+                .padding(.trailing, 98)
 
                 // Several sessions share the pill: one line each, instead of the steps.
                 Group {
@@ -2435,6 +2479,7 @@ struct IntegrationCardView: View {
             .padding(.top, 4)
         } else {
             // Idle / not connected view — slides in from left when returning from detail
+            let integrationSubtitle = PillCatalog.definition(for: task.id)?.subtitle ?? "Integration"
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
                     Circle()
@@ -2444,23 +2489,25 @@ struct IntegrationCardView: View {
                                                          : PillCatalog.definition(for: task.id)?.name ?? task.name)
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(Color(hex: "#F5F6F8"))
-                    Text(PillCatalog.definition(for: task.id)?.subtitle ?? "Integration")
-                        .font(.system(size: 11))
-                        .foregroundColor(Color(hex: "#8E939C"))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
                     Spacer(minLength: 2)
                 }
                 .padding(.top, 6)
                 .padding(.leading, 108)
-                .padding(.trailing, 36)
+                .padding(.trailing, 98)
 
                 HStack(spacing: 5) {
                     Circle().fill(statusDot).frame(width: 5, height: 5)
-                    Text(statusLabel)
-                        .font(.system(size: 11))
-                        .foregroundColor(Color(hex: "#6B7079"))
+                    Text("\(statusLabel) · \(integrationSubtitle)")
+                        .font(.system(size: 10.5))
+                        .foregroundColor(Color(hex: "#8E939C"))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
                 }
                 .padding(.leading, 108)
-                .padding(.top, 2)
+                .padding(.trailing, 12)
+                .padding(.top, 1)
 
                 HStack(spacing: 8) {
                     if task.pill == "integration_claude", task.hostApp != nil {
@@ -2656,7 +2703,7 @@ struct VercelDeploymentListView: View {
             }
             .padding(.top, 6)
             .padding(.leading, 108)
-            .padding(.trailing, 36)
+            .padding(.trailing, 98)
 
             // Deployment rows
             VStack(alignment: .leading, spacing: 3) {
@@ -2832,7 +2879,7 @@ struct ResendCardView: View {
             }
             .padding(.top, 6)
             .padding(.leading, 108)
-            .padding(.trailing, 36)
+            .padding(.trailing, 98)
 
             // Email rows — first is highlighted, rest plain (same structure as Vercel list)
             VStack(alignment: .leading, spacing: 3) {
@@ -2968,7 +3015,7 @@ struct GitHubPulseCardView: View {
             }
             .padding(.top, 6)
             .padding(.leading, 108)
-            .padding(.trailing, 36)
+            .padding(.trailing, 98)
 
             // Stat rows
             VStack(alignment: .leading, spacing: 4) {
@@ -3457,7 +3504,7 @@ struct GitHubStatsCardView: View {
             }
             .padding(.top, 6)
             .padding(.leading, 108)
-            .padding(.trailing, 36)
+            .padding(.trailing, 98)
 
             // Stats rows
             VStack(alignment: .leading, spacing: 5) {
@@ -3526,7 +3573,7 @@ struct StripeCardView: View {
             }
             .padding(.top, 6)
             .padding(.leading, 108)
-            .padding(.trailing, 36)
+            .padding(.trailing, 98)
 
             // Balance
             HStack(alignment: .firstTextBaseline, spacing: 3) {
@@ -3707,7 +3754,7 @@ struct CalcomCalendarView: View {
                 Text("Cal.com").font(.system(size: 12, weight: .semibold)).foregroundColor(Color(hex: "#F5F6F8"))
                 Text("Schedule").font(.system(size: 11)).foregroundColor(Color(hex: "#8E939C"))
             }
-            .padding(.top, 6).padding(.leading, 108).padding(.trailing, 36)
+            .padding(.top, 6).padding(.leading, 108).padding(.trailing, 98)
 
             HStack(spacing: 0) {
                 Button { goBack() } label: {
@@ -3900,7 +3947,7 @@ struct NotionCardView: View {
                 Text("Notion").font(.system(size: 12, weight: .semibold)).foregroundColor(Color(hex: "#F5F6F8"))
                 Text("Recent").font(.system(size: 11)).foregroundColor(Color(hex: "#8E939C"))
             }
-            .padding(.top, 6).padding(.leading, 108).padding(.trailing, 36)
+            .padding(.top, 6).padding(.leading, 108).padding(.trailing, 98)
 
             VStack(alignment: .leading, spacing: 2) {
                 ForEach(appState.notionPages.prefix(3)) { page in
@@ -4293,6 +4340,166 @@ struct TickerShimmerText: View {
     }
 }
 
+// MARK: - Enlarged Home Workspace Quick Grid
+
+struct EnlargedHomeQuickGrid: View {
+    @ObservedObject var state: AppState
+    #if !APPSTORE
+    @ObservedObject private var vitals = MachineVitals.shared
+    @ObservedObject private var keeper = ClipKeeper.shared
+    @ObservedObject private var shelf = FileShelfStore.shared
+    @ObservedObject private var phone = PhoneBridgeStore.shared
+    @ObservedObject private var tempMail = TempMailStore.shared
+    #endif
+
+    private let columns = [
+        GridItem(.flexible(), spacing: 8),
+        GridItem(.flexible(), spacing: 8),
+        GridItem(.flexible(), spacing: 8),
+        GridItem(.flexible(), spacing: 8)
+    ]
+
+    var body: some View {
+        let items: [(HeaderMenuItem, String)] = [
+            (.totp, "Generate & Saved"),
+            (.tempMail, tempMailSub),
+            (.clips, clipsSub),
+            (.upload, shelfSub),
+            (.cleanStorage, "Explorer & Sweeps"),
+            (.systemMonitor, monitorSub),
+            (.phone, phoneSub),
+            (.devTools, "JSON · Time · Color"),
+            (.passwords, "Generator & Vault"),
+            (.prompt, "Ask AI / Chat"),
+            (.settings, "Preferences")
+        ].filter { $0.0.isAvailable(in: state) }
+
+        CardBackground(wash: nil) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    Text("SAN Workspace")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(SanTokens.textPrimary)
+                    Spacer()
+                    HStack(spacing: 5) {
+                        Circle()
+                            .fill(SanTokens.accentBright)
+                            .frame(width: 6, height: 6)
+                        Text("\(items.count) modules ready")
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundColor(SanTokens.textSecondary)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(SanTokens.surfaceElevated)
+                    .overlay(Capsule().stroke(SanTokens.border.opacity(0.85), lineWidth: 1))
+                    .clipShape(Capsule())
+                }
+                ScrollView(.vertical, showsIndicators: false) {
+                    LazyVGrid(columns: columns, spacing: 8) {
+                        ForEach(items, id: \.0.id) { entry in
+                            EnlargedWorkspaceTile(item: entry.0, subtitle: entry.1) {
+                                entry.0.performAction(in: state)
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private var tempMailSub: String {
+        #if !APPSTORE
+        if let active = tempMail.activeMailbox {
+            let count = tempMail.messages.count
+            return count > 0 ? "\(count) msg · \(active.provider.shortBadge)" : active.provider.displayName
+        }
+        return "Disposable inbox"
+        #else
+        return "Disposable inbox"
+        #endif
+    }
+
+    private var clipsSub: String {
+        #if !APPSTORE
+        return "\(keeper.recent.count) recent · \(keeper.kept.count) kept"
+        #else
+        return "Clipboard"
+        #endif
+    }
+
+    private var shelfSub: String {
+        #if !APPSTORE
+        return "\(shelf.items.count) on shelf"
+        #else
+        return "Shelf & drop"
+        #endif
+    }
+
+    private var monitorSub: String {
+        #if !APPSTORE
+        if let cpu = vitals.systemSnapshot?.cpuPercent {
+            return "CPU \(Int(cpu.rounded()))%"
+        }
+        return "Live telemetry"
+        #else
+        return "Telemetry"
+        #endif
+    }
+
+    private var phoneSub: String {
+        #if !APPSTORE
+        return phone.canSyncClipboard ? phone.primaryDeviceName : "Not connected"
+        #else
+        return "Android Link"
+        #endif
+    }
+}
+
+private struct EnlargedWorkspaceTile: View {
+    let item: HeaderMenuItem
+    let subtitle: String
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 9) {
+                SanIconGlyph(icon: item.icon, size: 13.5, weight: .semibold)
+                    .foregroundColor(hovered ? SanTokens.onAccent : SanTokens.accentBright)
+                    .frame(width: 28, height: 28)
+                    .background(hovered ? SanTokens.accent : SanTokens.accentSoft)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.title)
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundColor(SanTokens.textPrimary)
+                        .lineLimit(1)
+                    Text(subtitle)
+                        .font(.system(size: 9.5))
+                        .foregroundColor(SanTokens.textSecondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 11)
+            .padding(.vertical, 10)
+            .background(hovered ? SanTokens.surfaceHover : SanTokens.surfaceElevated)
+            .overlay(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .stroke(hovered ? SanTokens.accentBorder : SanTokens.border.opacity(0.9), lineWidth: 1)
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+    }
+}
+
 // MARK: - Agent pills (overview right card)
 
 struct AgentPillsView: View {
@@ -4300,14 +4507,33 @@ struct AgentPillsView: View {
     @State private var swapping = false
 
     private let columns = [
-        GridItem(.flexible(), spacing: 4),
-        GridItem(.flexible(), spacing: 4)
+        GridItem(.flexible(), spacing: 6),
+        GridItem(.flexible(), spacing: 6)
     ]
 
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 0)
-            LazyVGrid(columns: columns, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Text("Active Pills")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(SanTokens.textPrimary)
+                Spacer(minLength: 4)
+                Button {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                        state.view = .mainMenu
+                    }
+                } label: {
+                    Text("All \(HeaderMenuItem.allCases.count)")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundColor(SanTokens.accentBright)
+                }
+                .buttonStyle(.plain)
+                .help("Open Main Menu (all \(HeaderMenuItem.allCases.count) modules)")
+            }
+            .padding(.horizontal, 10)
+            .padding(.top, 8)
+
+            LazyVGrid(columns: columns, spacing: 5) {
                 ForEach(state.gridSlots, id: \.id) { slot in
                     switch slot {
                     case .pill(let id):
@@ -4322,10 +4548,10 @@ struct AgentPillsView: View {
                     }
                 }
             }
-            .padding(.horizontal, 8)
-            Spacer(minLength: 0)
+            .padding(.horizontal, 10)
+            Spacer(minLength: 4)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     @ViewBuilder
@@ -4391,25 +4617,26 @@ struct WaitingStackPill: View {
 
     var body: some View {
         Button(action: { onTap() }) {
-            ZStack {
-                Capsule()
-                    .fill(isHovered ? Color(hex: "#F59E0B").opacity(0.18) : Color(hex: "#0E0F11"))
-                Capsule()
-                    .stroke(Color(hex: "#F59E0B").opacity(isHovered ? 0.55 : 0.3), lineWidth: 1)
-                HStack(spacing: 4) {
-                    Image(systemName: "hourglass")
-                        .font(.system(size: 9, weight: .semibold))
-                    Text(verbatim: "+\(count)")
-                        .font(.system(size: 10, weight: .semibold))
-                        .monospacedDigit()
-                }
-                .foregroundColor(isHovered ? Color(hex: "#FCD34D") : Color(hex: "#C9A35A"))
+            HStack(spacing: 5) {
+                Image(systemName: "hourglass")
+                    .font(.system(size: 9.5, weight: .semibold))
+                Text(verbatim: "+\(count)")
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .monospacedDigit()
             }
+            .foregroundColor(isHovered ? Color(hex: "#FCD34D") : SanTokens.amber)
             .frame(maxWidth: .infinity)
-            .frame(height: 28)
+            .frame(height: 29)
+            .background(
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .fill(isHovered ? SanTokens.amber.opacity(0.18) : SanTokens.surfaceElevated)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .stroke(SanTokens.amber.opacity(isHovered ? 0.55 : 0.35), lineWidth: 1)
+            )
         }
         .buttonStyle(.plain)
-        .scaleEffect(isHovered ? 1.04 : 1.0)
         .onHover { hovering in
             withAnimation(.spring(response: 0.2, dampingFraction: 0.7)) { isHovered = hovering }
         }
@@ -4430,39 +4657,49 @@ struct AgentPill: View {
         task.id == "integration_claude" ? ClaudeHost.pillName(hostApp: task.hostApp) : task.name
     }
 
+    private var liveMetric: String? {
+        #if !APPSTORE
+        if task.id == PillCatalog.systemMonitorPillId {
+            if let pct = MachineVitals.shared.systemSnapshot?.cpuPercent {
+                return "\(Int(pct.rounded()))%"
+            }
+        }
+        #endif
+        return nil
+    }
+
     var body: some View {
         Button(action: { onTap() }) {
             ZStack(alignment: .topTrailing) {
-                ZStack {
-                    Capsule()
-                        .fill(isHovered
-                              ? Color(hex: effectiveColor).opacity(0.18)
-                              : Color(hex: "#0E0F11"))
-                    Capsule()
-                        .stroke(Color(hex: effectiveColor).opacity(isHovered ? 0.55 : 0.14), lineWidth: 1)
-                    HStack(spacing: 0) {
-                        MiniBotCanvasView(task: task)
-                            .frame(width: 22 / 0.6, height: 22 / 0.6)
-                            .frame(width: 22, height: 22, alignment: .center)
-                            .padding(.leading, 8)
-                        Spacer()
-                    }
+                HStack(spacing: 6) {
+                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                        .fill(Color(hex: effectiveColor))
+                        .frame(width: 7, height: 7)
                     Text(displayName)
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundColor(isHovered
-                                         ? Color(hex: effectiveColor).lighter(by: 0.3)
-                                         : Color(hex: "#6B7079"))
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundColor(isHovered ? SanTokens.textPrimary : Color(hex: "#CBD5E1"))
                         .lineLimit(1)
                         .truncationMode(.tail)
-                        .minimumScaleFactor(task.id == PillCatalog.systemMonitorPillId ? 0.8 : 1)
-                        .padding(.horizontal, task.id == PillCatalog.systemMonitorPillId ? 0 : 34)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .padding(.leading, task.id == PillCatalog.systemMonitorPillId ? 32 : 0)
-                        .padding(.trailing, task.id == PillCatalog.systemMonitorPillId ? 8 : 0)
+                    Spacer(minLength: 2)
+                    if let metric = liveMetric {
+                        Text(metric)
+                            .font(.system(size: 9.5, weight: .medium))
+                            .monospacedDigit()
+                            .foregroundColor(SanTokens.textSecondary)
+                            .lineLimit(1)
+                    }
                 }
+                .padding(.horizontal, 9)
                 .frame(maxWidth: .infinity)
-                .frame(height: 28)
-                .shadow(color: Color(hex: effectiveColor).opacity(isHovered ? 0.35 : 0), radius: 10, x: 0, y: 2)
+                .frame(height: 29)
+                .background(
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .fill(isHovered ? SanTokens.surfaceHover : SanTokens.surfaceElevated)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .stroke(isHovered ? Color(hex: effectiveColor).opacity(0.6) : SanTokens.border.opacity(0.9), lineWidth: 1)
+                )
 
                 // Alert badge (approval / finished / error)
                 if let badge = task.pillBadge {
@@ -4472,8 +4709,6 @@ struct AgentPill: View {
             }
         }
         .buttonStyle(.plain)
-        .scaleEffect(isHovered ? 1.04 : 1.0)
-        .brightness(isHovered ? 0.06 : 0)
         .onHover { newHover in
             guard !swapping else { return }
             withAnimation(.spring(response: 0.2, dampingFraction: 0.7)) { isHovered = newHover }
@@ -4503,11 +4738,11 @@ struct MusicPill: View {
                 .onTapGesture { onTap() }
 
             // Visual fills
-            Capsule()
-                .fill(isHovered ? Color(hex: task.color).opacity(0.18) : Color(hex: "#0E0F11"))
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(isHovered ? SanTokens.surfaceHover : SanTokens.surfaceElevated)
                 .allowsHitTesting(false)
-            Capsule()
-                .stroke(Color(hex: task.color).opacity(isHovered ? 0.55 : 0.14), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .stroke(isHovered ? Color(hex: task.color).opacity(0.6) : SanTokens.border.opacity(0.9), lineWidth: 1)
                 .allowsHitTesting(false)
 
             // Mini Sandroid at leading edge
@@ -4571,7 +4806,7 @@ struct MusicControlButton: View {
         Button(action: action) {
             ZStack {
                 Circle()
-                    .fill(isHovered ? Color(hex: color).opacity(0.18) : Color(hex: "#0E0F11"))
+                    .fill(isHovered ? Color(hex: color).opacity(0.18) : SanTokens.surfaceElevated)
                 Circle()
                     .stroke(Color(hex: color).opacity(isHovered ? 0.55 : 0.14), lineWidth: 1)
                 Image(systemName: icon)
@@ -4612,7 +4847,7 @@ struct MusicCardView: View {
                 }
                 .padding(.top, 6)
                 .padding(.leading, 108)
-                .padding(.trailing, 36)
+                .padding(.trailing, 98)
 
                 Text("Allow SAN to control Music")
                     .font(.system(size: 11))
@@ -5049,8 +5284,8 @@ struct CardBackground<Content: View>: View {
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 20)
-                .fill(Color(hex: "#141518"))
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(SanTokens.surface)
                 .overlay(
                     RadialGradient(
                         gradient: Gradient(stops: [
@@ -5061,11 +5296,11 @@ struct CardBackground<Content: View>: View {
                         startRadius: 0,
                         endRadius: 280
                     )
-                    .clipShape(RoundedRectangle(cornerRadius: 20))
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 20)
-                        .stroke(Color.white.opacity(0.035), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .stroke(SanTokens.border.opacity(0.72), lineWidth: 1)
                 )
 
             if let content = content {
@@ -5083,8 +5318,8 @@ extension CardBackground where Content == EmptyView {
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 20)
-                .fill(Color(hex: "#141518"))
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(SanTokens.surface)
                 .overlay(
                     RadialGradient(
                         gradient: Gradient(stops: [
@@ -5095,11 +5330,11 @@ extension CardBackground where Content == EmptyView {
                         startRadius: 0,
                         endRadius: 280
                     )
-                    .clipShape(RoundedRectangle(cornerRadius: 20))
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 20)
-                        .stroke(Color.white.opacity(0.035), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .stroke(SanTokens.border.opacity(0.72), lineWidth: 1)
                 )
         }
     }

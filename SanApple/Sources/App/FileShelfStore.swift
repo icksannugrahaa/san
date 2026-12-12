@@ -326,7 +326,7 @@ struct FileShelfUploadView: View {
             // Drag-over highlight overlay (also keeps Claude SessionDrop targets active!)
             if state.fileDragOver {
                 RoundedRectangle(cornerRadius: 12)
-                    .fill(Color(hex: "#0E0F11").opacity(0.84))
+                    .fill(SanTokens.surfaceElevated.opacity(0.84))
                     .overlay(
                         RoundedRectangle(cornerRadius: 12)
                             .stroke(Color(hex: "#34D399").opacity(0.75), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))

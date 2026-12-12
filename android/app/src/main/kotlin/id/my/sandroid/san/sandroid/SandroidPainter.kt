@@ -80,55 +80,118 @@ object SandroidPainter {
                 c.rotate((e.roll * 180 / PI).toFloat())
                 c.translate(-cx.toFloat(), -cy.toFloat())
             }
-            drawHandsBehind(c, e, nowSec, r, rx, ry, cx, cy)
 
-            c.save()
-            c.translate(cx.toFloat(), cy.toFloat())
-            if (e.tilt != 0.0) c.rotate((e.tilt * 180 / PI).toFloat())
-            c.scale(e.sx.toFloat(), e.sy.toFloat())
+            if (SandroidArticulatedRig.usesDroidRenderer(e)) {
+                val fullBody = SandroidArticulatedRig.usesArticulatedBody(e, r)
+                val pose = SandroidArticulatedRig.solvePose(e, nowSec)
+                val dressed = !e.isMini && e.outfit != Outfit.NONE && !SandroidArticulatedRig.usesNativeHeadwear(e.outfit)
+                val isFaceOutfit = e.outfit in setOf(Outfit.SUNGLASSES, Outfit.ROUND_GLASSES, Outfit.MONOCLE, Outfit.SCARF, Outfit.BOW)
+                val headR = if (isFaceOutfit) SandroidArticulatedRig.headRadius(r, fullBody) else (if (fullBody) r * 0.56 else r * 0.72)
+                val headCx = cx + pose.rx * r * (if (fullBody) 1.0 else 0.45)
+                val headCy = cy + pose.ry * r * (if (fullBody) 1.0 else 0.45) + SandroidArticulatedRig.headOffsetY(r, fullBody) - (if (isFaceOutfit) 0.0 else r * 0.12)
+                val headTiltDeg = (e.tilt * 180.0 / PI) + pose.rotDeg + pose.torsoDeg + pose.headDeg
+                val outfitHead = if (dressed) makeHead(headR, e.yaw, e.pitch, e.physDx, e.physDy) else null
+                val outfitState = OutfitState(e.outfitPresence, e.morph)
 
-            val dressed = !e.isMini && e.outfit != Outfit.NONE
-            val head = if (dressed) makeHead(r, e.yaw, e.pitch, e.physDx, e.physDy) else null
-            val outfitState = OutfitState(e.outfitPresence, e.morph)
-            val outfitCtx = if (head != null) Ctx2D(ComposeGfx(c, Rect(Offset(-w.toFloat(), -h.toFloat()), Offset(w.toFloat(), h.toFloat())))) else null
-            if (head != null && outfitCtx != null) drawOutfitBehind(outfitCtx, e.outfit, head, outfitState)
+                if (outfitHead != null) {
+                    c.save()
+                    c.translate(headCx.toFloat(), headCy.toFloat())
+                    if (abs(headTiltDeg) > 0.01) c.rotate(headTiltDeg.toFloat())
+                    c.scale((e.sx * pose.sx).toFloat(), (e.sy * pose.sy).toFloat())
+                    val outfitCtx = Ctx2D(ComposeGfx(c, Rect(Offset(-w.toFloat(), -h.toFloat()), Offset(w.toFloat(), h.toFloat()))))
+                    drawOutfitBehind(outfitCtx, e.outfit, outfitHead, outfitState)
+                    c.restore()
+                }
 
-            val body = bodyPath(e, rx, ry, r)
-            val droidVis = max(0.0, 1.0 - e.morph * 1.6)
-            if (droidVis > 0.02) {
-                drawDroidHardwareBehind(c, e, nowSec, r, rx, ry, droidVis)
-            }
-            drawBody(c, e, body, r, rx, ry)
-            if (droidVis > 0.02) {
-                drawDroidVisor(c, e, body, r, rx, ry, droidVis)
-            }
+                if (fullBody) {
+                    SandroidArticulatedRig.drawArticulatedDroid(c, e, nowSec, r, cx, cy) { fc, visorPath, hR, hRx, hRy ->
+                        val blushVal = max(e.blush, e.tint * 0.5) * (1 - e.morph)
+                        if (blushVal > 0.01) {
+                            fc.save()
+                            fc.clipPath(visorPath)
+                            val yOffset = sin(e.yaw) * hRx * 0.8
+                            val p = fillPaint(Color(255, 120, 150, (255 * 0.5 * blushVal).toInt().coerceIn(0, 255)))
+                            for (sd in intArrayOf(-1, 1)) {
+                                fc.drawOval(
+                                    Rect(
+                                        (sd * hRx * 0.55 + yOffset - hR * 0.17).toFloat(), (hRy * 0.2 - hR * 0.1).toFloat(),
+                                        (sd * hRx * 0.55 + yOffset + hR * 0.17).toFloat(), (hRy * 0.2 + hR * 0.1).toFloat(),
+                                    ), p,
+                                )
+                            }
+                            fc.restore()
+                        }
+                        drawEyes(fc, e, nowSec, visorPath, hR, hRx, hRy)
+                        drawDroidSmile(fc, e, visorPath, hR, hRx, hRy, max(0.0, 1.0 - e.morph * 2.6))
+                    }
+                } else {
+                    SandroidArticulatedRig.drawCompactOrMicroDroid(c, e, nowSec, r, cx, cy) { fc, visorPath, hR, hRx, hRy ->
+                        drawEyes(fc, e, nowSec, visorPath, hR, hRx, hRy)
+                        if (!e.isMini) drawDroidSmile(fc, e, visorPath, hR, hRx, hRy, max(0.0, 1.0 - e.morph * 2.6))
+                    }
+                }
 
-            val blushVal = max(e.blush, e.tint * 0.5) * (1 - e.morph)
-            if (blushVal > 0.01) {
-                c.save()
-                c.clipPath(body)
-                val yOffset = sin(e.yaw) * rx * 0.8
-                val p = fillPaint(Color(255, 120, 150, (255 * 0.5 * blushVal).toInt().coerceIn(0, 255)))
-                for (sd in intArrayOf(-1, 1)) {
-                    c.drawOval(
-                        Rect(
-                            (sd * rx * 0.55 + yOffset - r * 0.17).toFloat(), (ry * 0.2 - r * 0.1).toFloat(),
-                            (sd * rx * 0.55 + yOffset + r * 0.17).toFloat(), (ry * 0.2 + r * 0.1).toFloat(),
-                        ), p,
-                    )
+                if (outfitHead != null) {
+                    c.save()
+                    c.translate(headCx.toFloat(), headCy.toFloat())
+                    if (abs(headTiltDeg) > 0.01) c.rotate(headTiltDeg.toFloat())
+                    c.scale((e.sx * pose.sx).toFloat(), (e.sy * pose.sy).toFloat())
+                    val outfitCtx = Ctx2D(ComposeGfx(c, Rect(Offset(-w.toFloat(), -h.toFloat()), Offset(w.toFloat(), h.toFloat()))))
+                    drawOutfitFront(outfitCtx, e.outfit, outfitHead, outfitState)
+                    c.restore()
                 }
                 c.restore()
-            }
+            } else {
+                drawHandsBehind(c, e, nowSec, r, rx, ry, cx, cy)
 
-            drawEyes(c, e, nowSec, body, r, rx, ry)
-            if (droidVis > 0.2 && !e.isMini && e.morph < 0.15) {
-                drawDroidSmile(c, e, body, r, rx, ry, droidVis)
-            }
-            if (e.morph > 0.05) drawMouth(c, e, body, r)
+                c.save()
+                c.translate(cx.toFloat(), cy.toFloat())
+                if (e.tilt != 0.0) c.rotate((e.tilt * 180 / PI).toFloat())
+                c.scale(e.sx.toFloat(), e.sy.toFloat())
 
-            if (head != null && outfitCtx != null) drawOutfitFront(outfitCtx, e.outfit, head, outfitState)
-            c.restore()
-            c.restore()
+                val dressed = !e.isMini && e.outfit != Outfit.NONE
+                val head = if (dressed) makeHead(r, e.yaw, e.pitch, e.physDx, e.physDy) else null
+                val outfitState = OutfitState(e.outfitPresence, e.morph)
+                val outfitCtx = if (head != null) Ctx2D(ComposeGfx(c, Rect(Offset(-w.toFloat(), -h.toFloat()), Offset(w.toFloat(), h.toFloat())))) else null
+                if (head != null && outfitCtx != null) drawOutfitBehind(outfitCtx, e.outfit, head, outfitState)
+
+                val body = bodyPath(e, rx, ry, r)
+                val droidVis = max(0.0, 1.0 - e.morph * 1.6)
+                if (droidVis > 0.02) {
+                    drawDroidHardwareBehind(c, e, nowSec, r, rx, ry, droidVis)
+                }
+                drawBody(c, e, body, r, rx, ry)
+                if (droidVis > 0.02) {
+                    drawDroidVisor(c, e, body, r, rx, ry, droidVis)
+                }
+
+                val blushVal = max(e.blush, e.tint * 0.5) * (1 - e.morph)
+                if (blushVal > 0.01) {
+                    c.save()
+                    c.clipPath(body)
+                    val yOffset = sin(e.yaw) * rx * 0.8
+                    val p = fillPaint(Color(255, 120, 150, (255 * 0.5 * blushVal).toInt().coerceIn(0, 255)))
+                    for (sd in intArrayOf(-1, 1)) {
+                        c.drawOval(
+                            Rect(
+                                (sd * rx * 0.55 + yOffset - r * 0.17).toFloat(), (ry * 0.2 - r * 0.1).toFloat(),
+                                (sd * rx * 0.55 + yOffset + r * 0.17).toFloat(), (ry * 0.2 + r * 0.1).toFloat(),
+                            ), p,
+                        )
+                    }
+                    c.restore()
+                }
+
+                drawEyes(c, e, nowSec, body, r, rx, ry)
+                if (droidVis > 0.2 && !e.isMini && e.morph < 0.15) {
+                    drawDroidSmile(c, e, body, r, rx, ry, droidVis)
+                }
+                if (e.morph > 0.05) drawMouth(c, e, body, r)
+
+                if (head != null && outfitCtx != null) drawOutfitFront(outfitCtx, e.outfit, head, outfitState)
+                c.restore()
+                c.restore()
+            }
 
             val badge = e.badge
             if (badge != null && e.badgeS > 0.01 && e.morph < 0.25) drawBadge(c, e, nowSec, badge, r, cx, cy)
@@ -225,15 +288,21 @@ object SandroidPainter {
     private fun drawDroidSmile(c: Canvas, e: SandroidEngine, body: Path, r: Double, rx: Double, ry: Double, alpha: Double) {
         val shape = e.eyeOverride ?: e.cfg.eye
         if (shape !in setOf(EyeShape.PILL, EyeShape.HAPPY, EyeShape.WINK, EyeShape.HEART, EyeShape.STAR, EyeShape.WIDE)) return
+        val rigidRoll = e.outfit != Outfit.NONE && e.outfitPresence > 0.05
+        var eyePitch = SandroidConst.EYE_P + e.pitch + if (rigidRoll) 0.0 else e.roll
+        eyePitch = (((eyePitch + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI
+        val cp = cos(eyePitch)
+        if (cp <= 0.15) return
+
         c.save()
         c.clipPath(body)
-        val px = sin(e.yaw) * rx * 0.55
-        val py = -sin(e.pitch) * ry * 0.25
-        val sy = ry * 0.24 + py
-        val sw = r * 0.24
+        val px = sin(e.yaw) * cp * rx
+        val eyeY = -sin(eyePitch) * ry
+        val sy = eyeY + r * 0.21
+        val sw = r * 0.24 * max(0.55, cos(e.yaw))
         val p = Path().apply {
             moveTo((px - sw * 0.5).toFloat(), sy.toFloat())
-            quadraticTo(px.toFloat(), (sy + r * 0.12).toFloat(), (px + sw * 0.5).toFloat(), sy.toFloat())
+            quadraticTo(px.toFloat(), (sy + r * 0.11).toFloat(), (px + sw * 0.5).toFloat(), sy.toFloat())
         }
         c.drawPath(p, strokePaint(LED_GLOW.copy(alpha = (0.85 * alpha).toFloat()), max(1.2, r * 0.065).toFloat()))
         c.restore()

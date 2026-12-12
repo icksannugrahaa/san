@@ -34,47 +34,48 @@ data class Tokens(
      * The hero panel on Home and the sheets (request, question, file changes): the island grown to full width. Black in the dark set,
      * a light card in the light one; the island itself always provides the dark set, so the same code draws both.
      */
-    val hero: Long = 0xFF0E0F12, val sheet: Long = 0xFF141518,
-    val heroText: Long = 0xFFF5F6F8, val heroTextDim: Long = 0xFF9398A1,
+    val hero: Long = 0xFF0E1319, val sheet: Long = 0xFF12171E,
+    val heroText: Long = 0xFFF1F5F9, val heroTextDim: Long = 0xFF94A3B8,
     /** The main pill on a hero surface and its label; every other pill on it. */
-    val heroPrimary: Long = 0xFFF5F6F8, val heroOnPrimary: Long = 0xFF0B0C0E, val heroButton: Long = 0xFF2A2B2E,
+    val heroPrimary: Long = 0xFF10B981, val heroOnPrimary: Long = 0xFF04130D, val heroButton: Long = 0xFF222B38,
     /** The thin edge of a hero panel or a sheet, and the faint fill of a row or a chip on it (alpha is part of the colour). */
-    val heroLine: Long = 0x0FFFFFFF, val heroFill: Long = 0x12FFFFFF,
+    val heroLine: Long = 0x2634D399, val heroFill: Long = 0x14FFFFFF,
     /** The colours of an added and a removed line of a file change, readable on [sheet]. */
-    val diffAdded: Long = 0xFF34D399, val diffRemoved: Long = 0xFFFF8D97,
+    val diffAdded: Long = 0xFF34D399, val diffRemoved: Long = 0xFFF87171,
 ) {
     companion object {
+        /** Obsidian Slate Dark tokens with SAN Emerald primary accents (checked for WCAG AA/AAA in TokensTest). */
         val DARK = Tokens(
-            bg = 0xFF000000, panel = 0xFF141518, panel2 = 0xFF1D1F23, line = 0xFF26282D,
-            text = 0xFFF5F6F8, textDim = 0xFF9398A1, textFaint = 0xFF6E737C,
-            primaryButton = 0xFFF5F6F8, onPrimaryButton = 0xFF0B0C0E, secondaryButton = 0xFF292A2D,
-            danger = 0xFFFF8D97, online = 0xFF34D399, washAlpha = 0.5,
+            bg = 0xFF0B0E12, panel = 0xFF12171E, panel2 = 0xFF1A212B, line = 0xFF273140,
+            text = 0xFFF1F5F9, textDim = 0xFF94A3B8, textFaint = 0xFF73849A,
+            primaryButton = 0xFF10B981, onPrimaryButton = 0xFF04130D, secondaryButton = 0xFF222B38,
+            danger = 0xFFF87171, online = 0xFF34D399, washAlpha = 0.48,
         )
 
-        /** The light set: a pale page, white cards, near-black text; every pair is checked for WCAG AA in TokensTest. */
+        /** Ceramic Paper Light tokens with Deep Emerald accents (every pair verified for WCAG AA/AAA in TokensTest). */
         val LIGHT = Tokens(
-            bg = 0xFFF4F5F7, panel = 0xFFFFFFFF, panel2 = 0xFFECEEF1, line = 0xFFD8DBE0,
-            text = 0xFF14161A, textDim = 0xFF575D67, textFaint = 0xFF6B717B,
-            primaryButton = 0xFF14161A, onPrimaryButton = 0xFFF5F6F8, secondaryButton = 0xFFE4E6EA,
-            danger = 0xFFB3261E, online = 0xFF0B8A5E, washAlpha = 0.28,
+            bg = 0xFFEEF2F0, panel = 0xFFFFFFFF, panel2 = 0xFFE5ECE9, line = 0xFFC5D2CC,
+            text = 0xFF0F171A, textDim = 0xFF475569, textFaint = 0xFF5D6B7C,
+            primaryButton = 0xFF045D43, onPrimaryButton = 0xFFFFFFFF, secondaryButton = 0xFFDDE7E3,
+            danger = 0xFFB91C1C, online = 0xFF059669, washAlpha = 0.28,
             isDark = false,
             hero = 0xFFFFFFFF, sheet = 0xFFFFFFFF,
-            heroText = 0xFF14161A, heroTextDim = 0xFF575D67,
-            heroPrimary = 0xFF14161A, heroOnPrimary = 0xFFF5F6F8, heroButton = 0xFFE4E6EA,
-            heroLine = 0xFFD8DBE0, heroFill = 0x14000000,
-            diffAdded = 0xFF0B7A55, diffRemoved = 0xFFB3261E,
+            heroText = 0xFF0F171A, heroTextDim = 0xFF475569,
+            heroPrimary = 0xFF045D43, heroOnPrimary = 0xFFFFFFFF, heroButton = 0xFFDDE7E3,
+            heroLine = 0xFFC5D2CC, heroFill = 0x12045D43,
+            diffAdded = 0xFF046C4E, diffRemoved = 0xFFB91C1C,
         )
     }
 }
 
-/** The black surfaces: the hero panel on Home and the island over other apps. */
+/** The Obsidian Slate island surfaces: the hero panel and the island over other apps. */
 object IslandSurface {
-    const val BLACK = 0xFF000000L
-    const val PANEL = 0xFF141518L
-    const val HERO = 0xFF0E0F12L
-    const val TEXT = 0xFFF5F6F8L
-    const val TEXT_DIM = 0xFF9398A1L
-    const val ON_PRIMARY = 0xFF0B0C0EL
+    const val BLACK = 0xFF0B0E12L
+    const val PANEL = 0xFF12171EL
+    const val HERO = 0xFF0E1319L
+    const val TEXT = 0xFFF1F5F9L
+    const val TEXT_DIM = 0xFF94A3B8L
+    const val ON_PRIMARY = 0xFF04130DL
 }
 
 /**

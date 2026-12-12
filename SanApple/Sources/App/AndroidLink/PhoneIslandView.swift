@@ -14,6 +14,8 @@ struct PhoneIslandView: View {
     @ObservedObject private var phone = PhoneBridgeStore.shared
     @ObservedObject private var link = AndroidLinkService.shared
     @State private var activeTab: Tab = .notifications
+    @State private var showingQR = false
+    @State private var copiedLink = false
     @State private var replyingId: String? = nil
     @State private var replyDraft = ""
     @FocusState private var replyFocused: Bool
@@ -22,7 +24,7 @@ struct PhoneIslandView: View {
         VStack(alignment: .leading, spacing: 8) {
             headerRow
 
-            if !phone.isConnected {
+            if !phone.isConnected || showingQR {
                 disconnectedCard
             } else {
                 switch activeTab {
@@ -55,14 +57,26 @@ struct PhoneIslandView: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Color(hex: "#F5F6F8"))
                     .lineLimit(1)
+                if phone.isConnected {
+                    Text(phone.transportLabel)
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(phone.isUsbTransport ? SanTokens.accentBright : SanTokens.textSecondary)
+                        .padding(.horizontal, 5.5)
+                        .padding(.vertical, 2)
+                        .background(phone.isUsbTransport ? SanTokens.accentSoft : SanTokens.surfaceElevated)
+                        .overlay(Capsule().stroke(phone.isUsbTransport ? SanTokens.accentBorder : SanTokens.border, lineWidth: 0.7))
+                        .clipShape(Capsule())
+                }
             }
 
             if phone.isConnected {
                 HStack(spacing: 2) {
-                    tabPill("Notifications (\(phone.notifications.count))", selected: activeTab == .notifications) {
+                    tabPill("Notifications (\(phone.notifications.count))", selected: !showingQR && activeTab == .notifications) {
+                        showingQR = false
                         activeTab = .notifications
                     }
-                    tabPill("Screen", selected: activeTab == .screen) {
+                    tabPill("Screen", selected: !showingQR && activeTab == .screen) {
+                        showingQR = false
                         activeTab = .screen
                     }
                 }
@@ -73,7 +87,7 @@ struct PhoneIslandView: View {
 
             Spacer(minLength: 4)
 
-            if phone.isConnected && activeTab == .notifications && !phone.notifications.isEmpty {
+            if phone.isConnected && !showingQR && activeTab == .notifications && !phone.notifications.isEmpty {
                 Button("Clear") { phone.clearNotifications() }
                     .buttonStyle(.plain)
                     .font(.system(size: 10))
@@ -85,17 +99,25 @@ struct PhoneIslandView: View {
             }
 
             Button {
-                NotificationCenter.default.post(name: .openFullSettings, object: nil)
+                if phone.isConnected {
+                    withAnimation(.easeInOut(duration: 0.16)) { showingQR.toggle() }
+                } else {
+                    NotificationCenter.default.post(name: .openFullSettings, object: "general.devices")
+                }
             } label: {
                 Image(systemName: "qrcode")
-                    .font(.system(size: 11))
-                    .foregroundStyle(Color(hex: "#C5CAD3"))
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(showingQR ? SanTokens.onAccent : SanTokens.textPrimary)
                     .frame(width: 24, height: 24)
-                    .background(Color.white.opacity(0.08))
+                    .background(showingQR ? SanTokens.accent : SanTokens.surfaceElevated)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6)
+                            .stroke(showingQR ? SanTokens.accentBorder : SanTokens.border.opacity(0.8), lineWidth: 0.8)
+                    )
                     .clipShape(RoundedRectangle(cornerRadius: 6))
             }
             .buttonStyle(.plain)
-            .help("Android Link pairing & settings")
+            .help(phone.isConnected ? (showingQR ? "Hide pairing QR" : "Show pairing QR") : "Open Devices settings")
         }
     }
 
@@ -163,27 +185,30 @@ struct PhoneIslandView: View {
                             pb.setString(pairURL, forType: .string)
                             pb.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
                             pb.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.TransientType"))
+                            copiedLink = true
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copiedLink = false }
                         } label: {
-                            Label("Copy Link", systemImage: "doc.on.doc")
-                                .font(.system(size: 10.5, weight: .medium))
-                                .foregroundStyle(Color(hex: "#F5F6F8"))
+                            Label(copiedLink ? "Copied" : "Copy Link", systemImage: copiedLink ? "checkmark" : "doc.on.doc")
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .foregroundStyle(copiedLink ? SanTokens.onAccent : SanTokens.textPrimary)
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 5.5)
-                                .background(Color.white.opacity(0.10))
+                                .background(copiedLink ? SanTokens.accent : SanTokens.surfaceElevated)
                                 .clipShape(RoundedRectangle(cornerRadius: 7))
                         }
                         .buttonStyle(.plain)
                     }
 
                     Button {
-                        NotificationCenter.default.post(name: .openFullSettings, object: nil)
+                        NotificationCenter.default.post(name: .openFullSettings, object: "general.devices")
                     } label: {
-                        Text("Settings")
+                        Text("Devices Settings")
                             .font(.system(size: 10.5, weight: .medium))
-                            .foregroundStyle(Color(hex: "#C5CAD3"))
+                            .foregroundStyle(SanTokens.textSecondary)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 5.5)
-                            .background(Color.white.opacity(0.06))
+                            .background(SanTokens.surfaceElevated)
+                            .overlay(RoundedRectangle(cornerRadius: 7).stroke(SanTokens.border.opacity(0.8), lineWidth: 0.8))
                             .clipShape(RoundedRectangle(cornerRadius: 7))
                     }
                     .buttonStyle(.plain)

@@ -478,42 +478,49 @@ private struct MemoryMock: View {
 
     var body: some View {
         TimelineView(.animation) { timeline in
-            let now = max(0, timeline.date.timeIntervalSince(start))
-            let loop = now.truncatingRemainder(dividingBy: 11)
-            let focus = mockRamp(loop, 4.2, 4.9) * (1 - mockRamp(loop, 9.8, 10.5))
-            ZStack(alignment: .topLeading) {
-                Canvas { ctx, size in
-                    Self.scene.draw(&ctx, size: size, time: now, focus: focus)
-                }
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("hub.section.memory").font(.system(size: 11, weight: .semibold))
-                    Text(verbatim: String(format: String(localized: "hub.memory.galaxy.memories"), Self.scene.total))
-                        .font(.system(size: 9)).foregroundColor(HubTheme.secondary)
-                }
-                .padding(12)
-                // the memory picked, on the right, like the Memories panel
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("onboarding.mock.memory.node").font(.system(size: 12, weight: .bold))
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(verbatim: Self.ago(days: 3)).font(.system(size: 8.5)).foregroundColor(HubTheme.secondary)
-                    VStack(alignment: .leading, spacing: 5) {
-                        MockTextBar(width: 116); MockTextBar(width: 124); MockTextBar(width: 98); MockTextBar(width: 110)
-                    }
-                    .padding(.top, 3)
-                }
-                .padding(11)
-                .frame(width: 146, alignment: .topLeading)
-                .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color(hex: "#141518").opacity(0.94)))
-                .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Color.white.opacity(0.09)))
-                .opacity(focus)
-                .offset(x: CGFloat(272 + 24 * (1 - focus)), y: 44)
-            }
-            .frame(width: MockSize.screen.width, height: MockSize.screen.height, alignment: .topLeading)
-            .background(Color.black)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.09)))
-            .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
+            memoryFrame(date: timeline.date)
         }
+    }
+
+    private func memoryFrame(date: Date) -> some View {
+        let now = max(0, date.timeIntervalSince(start))
+        let loop = now.truncatingRemainder(dividingBy: 11)
+        let focus = mockRamp(loop, 4.2, 4.9) * (1 - mockRamp(loop, 9.8, 10.5))
+        return ZStack(alignment: .topLeading) {
+            Canvas { ctx, size in
+                Self.scene.draw(&ctx, size: size, time: now, focus: focus)
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                Text("hub.section.memory").font(.system(size: 11, weight: .semibold))
+                Text(verbatim: String(format: String(localized: "hub.memory.galaxy.memories"), Self.scene.total))
+                    .font(.system(size: 9)).foregroundColor(HubTheme.secondary)
+            }
+            .padding(12)
+            memoryPickedCard(focus: focus)
+        }
+        .frame(width: MockSize.screen.width, height: MockSize.screen.height, alignment: .topLeading)
+        .background(Color.black)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.09)))
+        .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
+    }
+
+    private func memoryPickedCard(focus: Double) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("onboarding.mock.memory.node").font(.system(size: 12, weight: .bold))
+                .fixedSize(horizontal: false, vertical: true)
+            Text(verbatim: Self.ago(days: 3)).font(.system(size: 8.5)).foregroundColor(HubTheme.secondary)
+            VStack(alignment: .leading, spacing: 5) {
+                MockTextBar(width: 116); MockTextBar(width: 124); MockTextBar(width: 98); MockTextBar(width: 110)
+            }
+            .padding(.top, 3)
+        }
+        .padding(11)
+        .frame(width: 146, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color(hex: "#12171E").opacity(0.94)))
+        .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Color.white.opacity(0.09)))
+        .opacity(focus)
+        .offset(x: CGFloat(272 + 24 * (1 - focus)), y: 44)
     }
 
     private static func ago(days: Double) -> String {
@@ -637,7 +644,7 @@ private struct MockGalaxy {
             .foregroundColor(.white.opacity(focus)))
         let w = label.measure(in: CGSize(width: 300, height: 30)).width + 14
         let box = CGRect(x: px[picked] - w / 2, y: py[picked] - 26, width: w, height: 17)
-        ctx.fill(Path(roundedRect: box, cornerRadius: 8.5), with: .color(Color(hex: "#141518").opacity(0.92 * focus)))
+        ctx.fill(Path(roundedRect: box, cornerRadius: 8.5), with: .color(Color(hex: "#12171E").opacity(0.92 * focus)))
         ctx.stroke(Path(roundedRect: box, cornerRadius: 8.5), with: .color(.white.opacity(0.12 * focus)), lineWidth: 0.8)
         ctx.draw(label, at: CGPoint(x: box.midX, y: box.midY), anchor: .center)
     }

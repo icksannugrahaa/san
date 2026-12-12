@@ -143,7 +143,7 @@ describe("URL with credentials", () => {
   });
 
   it("masks mongodb:// URL", () => {
-    const { text } = mask("mongodb://admin:hunter2@cluster.mongodb.net/mydb");
+    const { text } = mask("mongodb://example-user:example-password@db.example.invalid/mydb");
     expect(text).toContain("[MASQUÉ:url-with-credentials]");
   });
 });

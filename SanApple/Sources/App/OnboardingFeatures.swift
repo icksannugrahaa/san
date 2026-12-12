@@ -23,7 +23,7 @@ struct OnboardingFeature: Identifiable, Equatable {
     static var all: [OnboardingFeature] {
         var list: [OnboardingFeature] = [
             .init(id: "flow", title: "Flow", localizedTitle: false, card: "onboarding.f.flow.card",
-                  detail: "onboarding.f.flow.detail %@", color: "#FB923C", symbol: "mic"),
+                  detail: "onboarding.f.flow.detail %@", color: "#10B981", symbol: "mic"),
             .init(id: "notetaker", title: "Notetaker", localizedTitle: false, card: "onboarding.f.notetaker.card",
                   detail: "onboarding.f.notetaker.detail", color: "#3B9EFF", symbol: "record.circle"),
             .init(id: "voice", title: "OK SAN", localizedTitle: false, card: "onboarding.f.voice.card",

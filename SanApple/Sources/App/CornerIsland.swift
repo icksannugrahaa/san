@@ -193,7 +193,7 @@ private struct CornerMini: View {
             ZStack(alignment: .topTrailing) {
                 ZStack {
                     Circle()
-                        .fill(hover ? color.opacity(0.18) : Color(hex: "#0E0F11"))
+                        .fill(hover ? color.opacity(0.18) : SanTokens.surfaceElevated)
                         .opacity(ring)
                     // Drawn in from the top, drawn out towards the bottom; whole, a plain circle.
                     RingShape(progress: ring, fromBottom: ring < 0.5)

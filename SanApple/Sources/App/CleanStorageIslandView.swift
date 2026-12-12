@@ -524,7 +524,7 @@ struct CleanStorageIslandView: View {
         let badgeColor: Color = item.activeProject
             ? Color(hex: "#34D399")
             : item.caution
-                ? Color(hex: "#FB923C")
+                ? SanTokens.amber
                 : item.category == .devArtifacts
                     ? Color(hex: "#FBBF24")
                     : Color(hex: "#94A3B8")
@@ -713,7 +713,7 @@ struct CleanStorageIslandView: View {
                         .lineLimit(1)
                 }
                 if let reason = CleanStorage.trashBlockReason(item) {
-                    Text(reason).font(.system(size: 10)).foregroundStyle(Color(hex: "#FB923C"))
+                    Text(reason).font(.system(size: 10)).foregroundStyle(SanTokens.amber)
                 }
             }
         } else if !model.scanning && !model.sweepScanning {

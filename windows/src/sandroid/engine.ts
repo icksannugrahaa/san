@@ -9,6 +9,16 @@ import { Sound } from "../core/sound";
 import type { BotEmoteName, BotStateName } from "../core/layout";
 import { drawOutfitBehind, drawOutfitBody, drawOutfitFront, makeHead, outfitBodyColors, outfitLookRange, stateTintScale } from "./skin-outfits"; // skins + built-ins
 import type { Outfit } from "./wardrobe";
+import {
+  articulatedHeadOffsetY,
+  articulatedHeadRadius,
+  drawArticulatedDroid,
+  drawCompactOrMicroDroid,
+  solveArticulatedPose,
+  usesArticulatedBody,
+  usesDroidRenderer,
+  usesNativeDroidHeadwear,
+} from "./articulated-rig";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -243,6 +253,10 @@ export class BotEngine {
   /** Dancing to music; `dancingLevel` follows it, 0→1 in 0.3 s, 1→0 in 0.5 s. */
   isDancing = false;
   dancingLevel = 0;
+  /** Companion droid custom tint flag + hub walking stride state. */
+  agentLook = false;
+  walkStride = 0;
+  walkDir = 1;
 
   // Mouth spring (fraction of R)
   slotH = 0; slotHTarget = 0; slotHVel = 0; isChewing = false;
@@ -819,49 +833,136 @@ export class BotEngine {
       x.translate(-cx, -cy);
     }
 
-    this.drawHandsBehind(x, R, rx, ry, cx, cy);
+    if (usesDroidRenderer(this.morph)) {
+      const fullArticulated = usesArticulatedBody(this.isMini, R, this.morph);
+      const nowSec = now();
+      const pose = solveArticulatedPose({
+        t: nowSec - this.t0,
+        nowSec,
+        state: this.state,
+        waveStart: this.waveStart,
+        waveUntil: this.waveUntil,
+        dancingLevel: this.dancingLevel,
+        oy: this.oy,
+        walkStride: this.walkStride,
+        walkDir: this.walkDir,
+      });
+      const dressed = !this.isMini && this.outfit !== "none" && !usesNativeDroidHeadwear(this.outfit);
+      const isFaceOutfit = ["sunglasses", "roundGlasses", "monocle", "scarf", "bow"].includes(this.outfit);
+      const outfitR = isFaceOutfit
+        ? articulatedHeadRadius(this.isMini, R, this.morph)
+        : (fullArticulated ? R * 0.56 : R * 0.72);
+      const headCx = cx + pose.rx * R * (fullArticulated ? 1.0 : 0.45);
+      const headCy = cy + pose.ry * R * (fullArticulated ? 1.0 : 0.45)
+        + articulatedHeadOffsetY(this.isMini, R, this.morph)
+        - (isFaceOutfit ? 0 : R * 0.12);
+      const headTilt = this.tilt + pose.rot + pose.torsoRot + pose.headRot;
+      const head = dressed ? makeHead(outfitR, this.yaw, this.pitch, this.physDx, this.physDy) : null;
+      const outfitState = { presence: this.outfitPresence, morph: this.morph };
+      const ledColor = (this.state === "idle" || this.state === "sleeping")
+        ? "#BDFFD6"
+        : `rgb(${Math.round(this.col[0] * 255)},${Math.round(this.col[1] * 255)},${Math.round(this.col[2] * 255)})`;
 
-    x.save();
-    x.translate(cx, cy);
-    if (this.tilt !== 0) x.rotate(this.tilt);
-    x.scale(this.sx, this.sy);
+      if (head) {
+        x.save();
+        x.translate(headCx, headCy);
+        if (headTilt !== 0) x.rotate(headTilt);
+        x.scale(this.sx * pose.sx, this.sy * pose.sy);
+        drawOutfitBehind(x, this.outfit, head, outfitState);
+        x.restore();
+      }
 
-    const dressed = !this.isMini && this.outfit !== "none";
-    const head = dressed ? makeHead(R, this.yaw, this.pitch, this.physDx, this.physDy) : null;
-    const outfitState = { presence: this.outfitPresence, morph: this.morph };
-    if (head) drawOutfitBehind(x, this.outfit, head, outfitState);
+      if (fullArticulated) {
+        drawArticulatedDroid(x, {
+          R, cx, cy, tilt: this.tilt, sx: this.sx, sy: this.sy,
+          yaw: this.yaw, pitch: this.pitch, oy: this.oy, morph: this.morph,
+          outfit: this.outfit, state: this.state, ledColor, bodyColor: this.bodyColor, agentLook: this.agentLook, pose,
+          drawFace: (visor, hR, hRx, hRy) => {
+            const blushVal = Math.max(this.blush, this.tint * 0.5) * (1 - this.morph);
+            if (blushVal > 0.01) {
+              x.save();
+              x.clip(visor);
+              const yOffset = Math.sin(this.yaw) * hRx * 0.8;
+              x.fillStyle = `rgba(255,120,150,${0.5 * blushVal})`;
+              for (const sd of [-1, 1]) {
+                x.beginPath();
+                x.ellipse(sd * hRx * 0.55 + yOffset, hRy * 0.2, hR * 0.17, hR * 0.1, 0, 0, Math.PI * 2);
+                x.fill();
+              }
+              x.restore();
+            }
+            this.drawEyes(x, visor, hR, hRx, hRy);
+            this.drawDroidSmile(x, visor, hR, hRx, hRy, Math.max(0, 1 - this.morph * 2.6));
+          },
+        });
+      } else {
+        drawCompactOrMicroDroid(x, {
+          R, cx, cy, tilt: this.tilt, sx: this.sx, sy: this.sy,
+          yaw: this.yaw, pitch: this.pitch, morph: this.morph,
+          isMini: this.isMini, outfit: this.outfit, ledColor, bodyColor: this.bodyColor, agentLook: this.agentLook, pose,
+          drawFace: (visor, hR, hRx, hRy, withSmile) => {
+            this.drawEyes(x, visor, hR, hRx, hRy);
+            if (withSmile) {
+              this.drawDroidSmile(x, visor, hR, hRx, hRy, Math.max(0, 1 - this.morph * 2.6));
+            }
+          },
+        });
+      }
 
-    const body = this.bodyPath(rx, ry, R);
-    const droidVis = Math.max(0, 1 - this.morph * 1.6);
-    if (droidVis > 0.02) this.drawDroidHardwareBehind(x, R, rx, ry, droidVis);
-    this.drawBody(x, body, R, rx, ry);
-    if (droidVis > 0.02) this.drawDroidVisor(x, body, R, rx, ry, droidVis);
-
-    const blushVal = Math.max(this.blush, this.tint * 0.5) * (1 - this.morph);
-    if (blushVal > 0.01) {
-      x.save();
-      x.clip(body);
-      const yOffset = Math.sin(this.yaw) * rx * 0.8;
-      x.fillStyle = `rgba(255,120,150,${0.5 * blushVal})`;
-      for (const sd of [-1, 1]) {
-        x.beginPath();
-        x.ellipse(sd * rx * 0.55 + yOffset, ry * 0.2, R * 0.17, R * 0.1, 0, 0, Math.PI * 2);
-        x.fill();
+      if (head) {
+        x.save();
+        x.translate(headCx, headCy);
+        if (headTilt !== 0) x.rotate(headTilt);
+        x.scale(this.sx * pose.sx, this.sy * pose.sy);
+        drawOutfitFront(x, this.outfit, head, outfitState);
+        x.restore();
       }
       x.restore();
+    } else {
+      this.drawHandsBehind(x, R, rx, ry, cx, cy);
+
+      x.save();
+      x.translate(cx, cy);
+      if (this.tilt !== 0) x.rotate(this.tilt);
+      x.scale(this.sx, this.sy);
+
+      const dressed = !this.isMini && this.outfit !== "none";
+      const head = dressed ? makeHead(R, this.yaw, this.pitch, this.physDx, this.physDy) : null;
+      const outfitState = { presence: this.outfitPresence, morph: this.morph };
+      if (head) drawOutfitBehind(x, this.outfit, head, outfitState);
+
+      const body = this.bodyPath(rx, ry, R);
+      const droidVis = Math.max(0, 1 - this.morph * 1.6);
+      if (droidVis > 0.02) this.drawDroidHardwareBehind(x, R, rx, ry, droidVis);
+      this.drawBody(x, body, R, rx, ry);
+      if (droidVis > 0.02) this.drawDroidVisor(x, body, R, rx, ry, droidVis);
+
+      const blushVal = Math.max(this.blush, this.tint * 0.5) * (1 - this.morph);
+      if (blushVal > 0.01) {
+        x.save();
+        x.clip(body);
+        const yOffset = Math.sin(this.yaw) * rx * 0.8;
+        x.fillStyle = `rgba(255,120,150,${0.5 * blushVal})`;
+        for (const sd of [-1, 1]) {
+          x.beginPath();
+          x.ellipse(sd * rx * 0.55 + yOffset, ry * 0.2, R * 0.17, R * 0.1, 0, 0, Math.PI * 2);
+          x.fill();
+        }
+        x.restore();
+      }
+
+      if (head) drawOutfitBody(x, this.outfit, head, outfitState);
+      this.drawEyes(x, body, R, rx, ry);
+      if (droidVis > 0.2 && !this.isMini && this.morph < 0.15) {
+        this.drawDroidSmile(x, body, R, rx, ry, droidVis);
+      }
+      if (this.morph > 0.05) this.drawMouth(x, body, R);
+
+      if (head) drawOutfitFront(x, this.outfit, head, outfitState);
+
+      x.restore();
+      x.restore();
     }
-
-    if (head) drawOutfitBody(x, this.outfit, head, outfitState);
-    this.drawEyes(x, body, R, rx, ry);
-    if (droidVis > 0.2 && !this.isMini && this.morph < 0.15) {
-      this.drawDroidSmile(x, body, R, rx, ry, droidVis);
-    }
-    if (this.morph > 0.05) this.drawMouth(x, body, R);
-
-    if (head) drawOutfitFront(x, this.outfit, head, outfitState);
-
-    x.restore();
-    x.restore();
 
     if (this.badge && this.badgeS > 0.01 && this.morph < 0.25) {
       this.drawBadge(x, this.badge, R, cx, cy);
@@ -1021,19 +1122,24 @@ export class BotEngine {
   private drawDroidSmile(x: CanvasRenderingContext2D, body: Path2D, R: number, rx: number, ry: number, alpha: number) {
     const shape: EyeShape = this.eyeOverride ?? this.cfg.eye;
     if (!["pill", "happy", "wink", "heart", "star", "wide"].includes(shape)) return;
+    let eyePitch = EYE_P + this.pitch + (this.rigidRoll ? 0 : this.roll);
+    eyePitch = (((eyePitch + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+    const cp = Math.cos(eyePitch);
+    if (cp <= 0.15) return;
+
     x.save();
     x.clip(body);
     x.globalAlpha *= 0.85 * alpha;
-    const px = Math.sin(this.yaw) * rx * 0.55;
-    const py = -Math.sin(this.pitch) * ry * 0.25;
-    const sy = ry * 0.24 + py;
-    const sw = R * 0.24;
+    const px = Math.sin(this.yaw) * cp * rx;
+    const eyeY = -Math.sin(eyePitch) * ry;
+    const sy = eyeY + R * 0.21;
+    const sw = R * 0.24 * Math.max(0.55, Math.cos(this.yaw));
     x.strokeStyle = LED_GLOW;
     x.lineWidth = Math.max(1.2, R * 0.065);
     x.lineCap = "round";
     x.beginPath();
     x.moveTo(px - sw * 0.5, sy);
-    x.quadraticCurveTo(px, sy + R * 0.12, px + sw * 0.5, sy);
+    x.quadraticCurveTo(px, sy + R * 0.11, px + sw * 0.5, sy);
     x.stroke();
     x.restore();
   }

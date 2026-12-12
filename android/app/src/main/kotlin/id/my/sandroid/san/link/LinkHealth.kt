@@ -91,7 +91,7 @@ object BatteryHint {
 
     fun steps(samsung: Boolean): List<String> =
         if (samsung) listOf(
-            Texts.t("battery_step_samsung_1", "Open Settings > Apps > SAN for Android > Battery and choose Unrestricted."),
+            Texts.t("battery_step_samsung_1", "Open Settings > Apps > SAN > Battery and choose Unrestricted."),
             Texts.t("battery_step_samsung_2", "Then Settings > Battery > Background usage limits: make sure SAN is not in Sleeping apps or Deep sleeping apps (add it to Never sleeping apps)."),
         ) else listOf(
             Texts.t("battery_step_generic", "Open the app's battery setting and choose Unrestricted (or Don't optimise)."),

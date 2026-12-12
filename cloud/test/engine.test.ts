@@ -524,7 +524,7 @@ describe("every kind of Sandroid", () => {
     const put = await putSandroids(auth, [{ id: "prod-watch", name: "Prod Watch", trigger: "watch", instructions: "", model: "sonnet", enabled: true, kind: "watch", urls: ["https://sandroid.my.id", "ftp://nope"] }]);
     expect(await put.json()).toMatchObject({ sanbots: 1, refused: [] });
     let up = false;
-    routes.push([/GET https:\/\/sandroid\.fr/, () => { if (!up) throw new Error("down"); return "ok"; }]);
+    routes.push([/GET https:\/\/sandroid\.my\.id/, () => { if (!up) throw new Error("down"); return "ok"; }]);
     calls = [];
     expect(await runWatches(env, Date.parse("2026-12-01T10:00:00Z"))).toBe(1);
     expect(calls.some(c => c.url.includes("anthropic"))).toBe(false);

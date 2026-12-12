@@ -39,7 +39,7 @@ struct CornerBot: View {
     @ObservedObject var state: AppState
 
     #if !APPSTORE
-    private var isSystemMonitorView: Bool { state.mode == .expanded && (state.view == .systemMonitor || state.view == .cleanStorage || state.view == .clips || state.view == .totp || state.view == .devTools || state.view == .passwords || state.view == .phone || state.view == .upload || state.view == .mainMenu) }
+    private var isSystemMonitorView: Bool { state.mode == .expanded && (state.view == .systemMonitor || state.view == .cleanStorage || state.view == .clips || state.view == .totp || state.view == .tempMail || state.view == .devTools || state.view == .passwords || state.view == .phone || state.view == .upload || state.view == .mainMenu) }
     #else
     private var isSystemMonitorView: Bool { state.mode == .expanded && (state.view == .upload || state.view == .mainMenu) }
     #endif
@@ -105,7 +105,7 @@ struct IslandContainer: View {
     }
 
     #if !APPSTORE
-    private var isSystemMonitorView: Bool { state.mode == .expanded && (state.view == .systemMonitor || state.view == .cleanStorage || state.view == .clips || state.view == .totp || state.view == .devTools || state.view == .passwords || state.view == .phone || state.view == .upload || state.view == .mainMenu) }
+    private var isSystemMonitorView: Bool { state.mode == .expanded && (state.view == .systemMonitor || state.view == .cleanStorage || state.view == .clips || state.view == .totp || state.view == .tempMail || state.view == .devTools || state.view == .passwords || state.view == .phone || state.view == .upload || state.view == .mainMenu) }
     #else
     private var isSystemMonitorView: Bool { state.mode == .expanded && (state.view == .upload || state.view == .mainMenu) }
     #endif
@@ -134,19 +134,25 @@ struct IslandContainer: View {
         let greetingActive = state.mode == .expanded && state.view == .greeting
 
         return ZStack(alignment: .topLeading) {
-            // Black island shape
+            // Obsidian Slate island shell in expanded/corner mode; seamless pure black over physical notch when folded
+            let useObsidianShell = state.mode == .expanded || state.islandPlacement.isCorner || !state.hasNotch
             IslandShape(width: islandWidth, height: islandHeight,
                         cornerRadius: cornerRadius, topRadius: islandTopRadius)
                 // Hidden over a real notch: draw nothing. A black copy of the notch would slide
                 // away with the Space on a desktop swipe, while the real notch stays.
-                .fill(Color.black.opacity(state.mode == .hidden && state.hasNotch ? 0 : 1))
-                // Floating in a corner: a thin edge and a shadow lift it off the desktop.
+                .fill((useObsidianShell ? SanTokens.bg : Color.black).opacity(state.mode == .hidden && state.hasNotch ? 0 : 1))
+                // Crisp Obsidian Slate border in expanded or floating corner mode.
                 .overlay(
                     IslandShape(width: islandWidth, height: islandHeight,
                                 cornerRadius: cornerRadius, topRadius: islandTopRadius)
-                        .stroke(Color.white.opacity(state.islandPlacement.isCorner ? 0.09 : 0), lineWidth: 1)
+                        .stroke(
+                            state.islandPlacement.isCorner
+                                ? SanTokens.borderStrong.opacity(0.75)
+                                : (state.mode == .expanded ? SanTokens.border.opacity(0.62) : Color.clear),
+                            lineWidth: 1
+                        )
                 )
-                .shadow(color: .black.opacity(state.islandPlacement.isCorner ? 0.45 : 0), radius: 14, y: 6)
+                .shadow(color: .black.opacity(state.islandPlacement.isCorner ? 0.5 : (state.mode == .expanded ? 0.35 : 0)), radius: 14, y: 6)
 
             // Content
             if state.mode == .expanded {
@@ -314,6 +320,18 @@ struct IslandContainer: View {
             islandHeight     = state.view == .prompt ? chatPromptHeight : h
             cornerRadius     = islandCorner(state.mode)
             islandTopRadius  = state.islandPlacement.isCorner ? cornerRadius : 0
+        }
+        .onReceive(state.headerMenu.objectWillChange) { _ in
+            guard state.mode == .expanded, state.view != .prompt else { return }
+            DispatchQueue.main.async {
+                let (w, h) = islandSize(mode: .expanded, view: state.view,
+                                        progress: state.uploadProgress,
+                                        nw: state.notchWidth, nh: state.notchHeight)
+                withAnimation(openSpring) {
+                    islandWidth  = w
+                    islandHeight = h
+                }
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .islandResize)) { _ in
             guard state.mode == .expanded, state.view != .prompt else { return }
@@ -539,6 +557,7 @@ struct BotPlacement: View {
     }
 }
 
+@MainActor
 func botPosition(mode: IslandMode, view: IslandView, islandW: CGFloat, islandH: CGFloat, uploadProgress: Double, hasNotch: Bool = true) -> (CGFloat, CGFloat, CGFloat, Double) {
     let resting = IslandRestingLayout(width: islandW, height: islandH)
     let placement = IslandPlacement.current
@@ -579,10 +598,20 @@ func botPosition(mode: IslandMode, view: IslandView, islandW: CGFloat, islandH: 
         if let fixedY = layout.botY {
             cy = fixedY
         } else {
-            // Center of the fixed 84pt card (VStack top=8, header=34 → content starts at y=42)
-            let headerBottom: CGFloat = 42
-            let cardH: CGFloat = 84
-            cy = headerBottom + (islandH - headerBottom - cardH) / 2 + cardH / 2
+            // Center of the fixed card right below the header (account for optional 28pt Below-Camera Overflow Rail)
+            let heldOpen = AppState.shared.pendingApproval != nil || AppState.shared.voiceMailDraft != nil
+            let avoidsNotch = hasNotch && !placement.isCorner
+            let railExtra: CGFloat = (view != .greeting && view != .confused && AppState.shared.headerMenu.hasHeaderOverflow(
+                islandWidth: islandW, notchWidth: AppState.shared.notchWidth, avoidsNotch: avoidsNotch, heldOpen: heldOpen, state: AppState.shared
+            )) ? 28 : 0
+            let headerBottom: CGFloat = 46 + railExtra
+            if AppState.shared.islandEnlarged {
+                // Enlarged island top-aligns Overview right beneath the header bar.
+                cy = headerBottom + (view == .overview ? 60 : 54)
+            } else {
+                let cardH: CGFloat = 84
+                cy = headerBottom + (islandH - headerBottom - cardH) / 2 + cardH / 2
+            }
         }
         return (cx, cy, diameter, 1)
     }
@@ -678,25 +707,32 @@ struct IslandContentView: View {
         let headerGap: CGFloat = cornerHome ? IslandPlacement.cornerColumn : 0
         VStack(spacing: 0) {
             IslandHeader(state: state)
-                .frame(height: 34)
                 .padding(.leading, placement.isLeft ? headerGap : 0)
                 .padding(.trailing, placement.isRight ? headerGap : 0)
                 .opacity(state.view == .confused ? 0 : 1)
                 .animation(.easeInOut(duration: 0.2), value: state.view == .confused)
 
+            if state.view != .confused {
+                Rectangle()
+                    .fill(SanTokens.border.opacity(0.75))
+                    .frame(height: 1)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 8)
+            }
+
             ZStack {
                 ForEach(IslandView.allCases, id: \.self) { v in
                     let active = state.view == v
-                    // Views that fill available height instead of the fixed 98pt content frame:
-                    // chat (prompt) is always flexible; mail is flexible only when active so
-                    // it doesn't push the ZStack taller when inactive.
                     #if !APPSTORE
-                    let isMonitorTall = (v == .systemMonitor || v == .cleanStorage || v == .clips || v == .totp || v == .devTools || v == .passwords || v == .phone || v == .upload || v == .mainMenu) && active
+                    let isMonitorTall = (v == .systemMonitor || v == .cleanStorage || v == .clips || v == .totp || v == .tempMail || v == .devTools || v == .passwords || v == .phone || v == .upload || v == .mainMenu) && active
                     #else
                     let isMonitorTall = (v == .upload || v == .mainMenu) && active
                     #endif
-                    let isTall = v == .prompt || ((v == .mail || v == .whatsNew) && active)
-                        || (v == .overview && active && cornerHome) || isMonitorTall
+                    let isTall = v == .prompt
+                        || (state.islandEnlarged && active)
+                        || ((v == .mail || v == .whatsNew) && active)
+                        || (v == .overview && active && cornerHome)
+                        || isMonitorTall
                     let anim: Animation = active
                         ? .spring(response: 0.4, dampingFraction: 0.8).delay(0.16)
                         : .easeIn(duration: 0.16)
@@ -705,16 +741,16 @@ struct IslandContentView: View {
                         // but stop their endless animations: nobody sees them.
                         .environment(\.islandViewActive, active)
                         .frame(maxWidth: .infinity)
-                        .frame(height: isTall ? nil : (v == .overview ? 98 + (placement.isCorner ? 0 : mailExtra) : 98),
-                               alignment: v == .overview ? .top : .center)
-                        .frame(minHeight: (isTall && !active) ? 0 : nil, maxHeight: isTall ? .infinity : nil)
+                        .frame(height: isTall ? nil : (v == .overview ? 104 + (placement.isCorner ? 0 : mailExtra) : 98),
+                               alignment: (v == .overview || state.islandEnlarged) ? .top : .center)
+                        .frame(minHeight: (isTall && !active) ? 0 : nil, maxHeight: isTall ? .infinity : nil, alignment: .top)
                         .opacity(active ? 1 : 0)
                         .scaleEffect(active ? 1 : 0.97)
                         .allowsHitTesting(active)
                         .animation(anim, value: state.view)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .padding(.horizontal, 10)
         }
         .padding(.top, 8)
@@ -749,14 +785,21 @@ struct IslandHeader: View {
     private var avoidsNotch: Bool { state.hasNotch && state.islandPlacement == .notch }
 
     var body: some View {
-        let leftPinned = menu.pinnedItems(on: .left, state: state)
-        let rightPinned = menu.pinnedItems(on: .right, state: state)
-        GeometryReader { geometry in
-            let wingWidth: CGFloat? = avoidsNotch
-                ? max(0, (geometry.size.width - state.notchWidth - 16) / 2)
-                : nil
+        let currentW = islandSize(mode: .expanded, view: state.view, nw: state.notchWidth, nh: state.notchHeight).0
+        let split = menu.splitForHeader(
+            islandWidth: currentW,
+            notchWidth: state.notchWidth,
+            avoidsNotch: avoidsNotch,
+            heldOpen: heldOpen,
+            state: state
+        )
+        let wingWidth: CGFloat? = avoidsNotch
+            ? max(0, (currentW - state.notchWidth - 24) / 2)
+            : nil
+
+        VStack(spacing: 4) {
             HStack(spacing: 0) {
-                // Left: Main Menu launcher + user-pinned left items
+                // Left Ear: Main Menu launcher + camera-safe left pinned items
                 HStack(spacing: avoidsNotch ? 4 : 5) {
                     Button {
                         withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
@@ -764,32 +807,33 @@ struct IslandHeader: View {
                         }
                     } label: {
                         Image(systemName: state.view == .mainMenu ? "square.grid.2x2.fill" : "square.grid.2x2")
-                            .font(.system(size: 13))
-                            .foregroundColor(state.view == .mainMenu ? Color(hex: "#F5F6F8") : (menuHovered ? Color(hex: "#B0B5BE") : Color(hex: "#8E939C")))
-                            .frame(width: 30, height: 22)
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundColor(state.view == .mainMenu ? SanTokens.onAccent : (menuHovered ? SanTokens.textPrimary : SanTokens.textSecondary))
+                            .frame(width: 28, height: 24)
                             .background(
-                                state.view == .mainMenu ? Color(hex: "#1D1F23") :
-                                menuHovered ? Color.white.opacity(0.07) : Color.clear
+                                state.view == .mainMenu ? SanTokens.accent :
+                                menuHovered ? SanTokens.surfaceElevated : Color.clear
                             )
-                            .clipShape(Capsule())
+                            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                     }
                     .buttonStyle(.plain)
                     .onHover { menuHovered = $0 }
                     .help("Main Menu — open features & pin to header")
                     .accessibilityLabel("Main Menu")
 
-                    ForEach(leftPinned) { item in
+                    ForEach(split.leftEar) { item in
                         headerItemView(item)
                     }
                 }
                 .padding(.leading, 14)
                 .frame(width: wingWidth, alignment: .leading)
+                .clipped()
 
-                Spacer(minLength: 0)
+                Spacer(minLength: avoidsNotch ? state.notchWidth + 24 : 0)
 
-                // Right: user-pinned right items + close cross
-                HStack(spacing: avoidsNotch ? 4 : 10) {
-                    ForEach(rightPinned) { item in
+                // Right Ear: camera-safe right pinned items + close cross
+                HStack(spacing: avoidsNotch ? 4 : 8) {
+                    ForEach(split.rightEar) { item in
                         headerItemView(item)
                     }
 
@@ -799,19 +843,75 @@ struct IslandHeader: View {
                             NotificationCenter.default.post(name: .islandCollapse, object: nil)
                         }) {
                             Image(systemName: "xmark")
-                                .font(.system(size: 14))
-                                .foregroundColor(closeHovered ? Color(hex: "#F5F6F8") : Color(hex: "#8E939C"))
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundColor(closeHovered ? SanTokens.textPrimary : SanTokens.textSecondary)
+                                .frame(width: 22, height: 22)
+                                .background(closeHovered ? SanTokens.surfaceElevated : Color.clear)
+                                .clipShape(Circle())
                         }
                         .buttonStyle(.plain)
                         .help(String(localized: "Close"))
                         .onHover { closeHovered = $0 }
                     }
                 }
-                .padding(.trailing, 16)
+                .padding(.trailing, 14)
                 .frame(width: wingWidth, alignment: .trailing)
+                .clipped()
             }
-            .frame(maxHeight: .infinity)
+            .frame(height: 34)
+
+            // Below-Camera Overflow Rail: guarantees 100% visibility even if all 17 icons are pinned!
+            if !split.overflow.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 5) {
+                        if avoidsNotch {
+                            Text("Below Camera (\(split.overflow.count))")
+                                .font(.system(size: 9.5, weight: .semibold))
+                                .foregroundStyle(SanTokens.accentBright)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                .background(SanTokens.accentSoft)
+                                .overlay(Capsule().stroke(SanTokens.accentBorder, lineWidth: 0.75))
+                                .clipShape(Capsule())
+                        }
+                        ForEach(split.overflow) { item in
+                            overflowPillButton(item)
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                }
+                .frame(height: 24)
+            }
         }
+    }
+
+    private func overflowPillButton(_ item: HeaderMenuItem) -> some View {
+        let active = item.isActive(in: state)
+        let iconName: String = {
+            if item == .sound { return state.soundEnabled ? "speaker.wave.2" : "speaker.slash" }
+            if item == .enlarge { return state.islandEnlarged ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right" }
+            return item.icon
+        }()
+        return Button {
+            item.performAction(in: state)
+        } label: {
+            HStack(spacing: 4) {
+                SanIconGlyph(icon: iconName, size: 11, weight: .medium)
+                Text(item.title)
+                    .font(.system(size: 10, weight: .medium))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(active ? SanTokens.accentBright : SanTokens.textPrimary)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(active ? SanTokens.accentSoft : SanTokens.surfaceElevated)
+            .overlay(
+                Capsule().stroke(active ? SanTokens.accentBorder : SanTokens.border.opacity(0.8), lineWidth: 0.8)
+            )
+            .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help(item.title)
     }
 
     @ViewBuilder
@@ -854,6 +954,12 @@ struct IslandHeader: View {
             TabButton(icon: "lock.shield", view: .totp, state: state)
                 .help("2FA / TOTP")
                 .accessibilityLabel("2FA / TOTP")
+            #endif
+        case .tempMail:
+            #if !APPSTORE
+            TabButton(icon: "envelope.badge", view: .tempMail, state: state)
+                .help("Temp Mail")
+                .accessibilityLabel("Temp Mail")
             #endif
         case .devTools:
             #if !APPSTORE
@@ -898,8 +1004,11 @@ struct IslandHeader: View {
                 }
             }) {
                 Image(systemName: state.view == .settings ? "gearshape.fill" : "gearshape")
-                    .font(.system(size: 14))
-                    .foregroundColor(state.view == .settings || gearHovered ? Color(hex: "#F5F6F8") : Color(hex: "#8E939C"))
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundColor(state.view == .settings ? SanTokens.onAccent : (gearHovered ? SanTokens.textPrimary : SanTokens.textSecondary))
+                    .frame(width: 28, height: 24)
+                    .background(state.view == .settings ? SanTokens.accent : (gearHovered ? SanTokens.surfaceElevated : Color.clear))
+                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
             }
             .buttonStyle(.plain)
             .onHover { gearHovered = $0 }
@@ -907,8 +1016,11 @@ struct IslandHeader: View {
         case .sound:
             Button(action: { state.soundEnabled.toggle() }) {
                 Image(systemName: state.soundEnabled ? "speaker.wave.2" : "speaker.slash")
-                    .font(.system(size: 14))
-                    .foregroundColor(soundHovered ? Color(hex: "#F5F6F8") : Color(hex: "#8E939C"))
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundColor(soundHovered ? SanTokens.textPrimary : SanTokens.textSecondary)
+                    .frame(width: 26, height: 24)
+                    .background(soundHovered ? SanTokens.surfaceElevated : Color.clear)
+                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
             }
             .buttonStyle(.plain)
             .onHover { soundHovered = $0 }
@@ -916,9 +1028,11 @@ struct IslandHeader: View {
         case .enlarge:
             Button { state.islandEnlarged.toggle() } label: {
                 Image(systemName: state.islandEnlarged ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
-                    .font(.system(size: 14))
-                    .foregroundColor(Color(hex: "#8E939C"))
-                    .frame(width: 22, height: 22)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(state.islandEnlarged ? SanTokens.onAccent : SanTokens.textSecondary)
+                    .frame(width: 28, height: 24)
+                    .background(state.islandEnlarged ? SanTokens.accent : Color.clear)
+                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -947,15 +1061,14 @@ struct TabButton: View {
                 state.view = view
             }
         }) {
-            Image(systemName: icon)
-                .font(.system(size: 13))
-                .foregroundColor(isOn ? Color(hex: "#F5F6F8") : (isHovered ? Color(hex: "#B0B5BE") : Color(hex: "#8E939C")))
-                .frame(width: 30, height: 22)
+            SanIconGlyph(icon: icon, size: 13, weight: .semibold)
+                .foregroundColor(isOn ? SanTokens.onAccent : (isHovered ? SanTokens.textPrimary : SanTokens.textSecondary))
+                .frame(width: 28, height: 24)
                 .background(
-                    isOn ? Color(hex: "#1D1F23") :
-                    isHovered ? Color.white.opacity(0.07) : Color.clear
+                    isOn ? SanTokens.accent :
+                    isHovered ? SanTokens.surfaceElevated : Color.clear
                 )
-                .clipShape(Capsule())
+                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
@@ -1012,7 +1125,7 @@ struct ClaudePlanHeaderPill: View {
                 Capsule()
                     .fill(isActive
                           ? Color(hex: effectiveColor).opacity(0.18)
-                          : Color(hex: "#0E0F11"))
+                          : SanTokens.surfaceElevated)
             )
             .overlay(
                 Capsule()

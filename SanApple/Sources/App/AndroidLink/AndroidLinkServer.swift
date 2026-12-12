@@ -176,7 +176,8 @@ final class AndroidLinkServer: @unchecked Sendable {
             nw.cancel()
             return
         }
-        let connection = AndroidLinkConnection(nw: nw, ticket: ticket, server: self, queue: queue)
+        let isUsb = (address == "127.0.0.1" || address == "00000000000000000000000000000001")
+        let connection = AndroidLinkConnection(nw: nw, ticket: ticket, isUsb: isUsb, server: self, queue: queue)
         let id = ObjectIdentifier(connection)
         connections[id] = connection
         connection.onEnd = { [weak self] in
@@ -217,6 +218,7 @@ final class AndroidLinkServer: @unchecked Sendable {
 final class AndroidLinkConnection: @unchecked Sendable {
     private let nw: NWConnection
     private let ticket: AndroidLinkAdmission.Ticket
+    private let isUsb: Bool
     private unowned let server: AndroidLinkServer
     private let queue: DispatchQueue
     private var reader = AndroidLinkLineReader()
@@ -232,9 +234,10 @@ final class AndroidLinkConnection: @unchecked Sendable {
     private var pending = 0
     private static let maxPending = 256
 
-    init(nw: NWConnection, ticket: AndroidLinkAdmission.Ticket, server: AndroidLinkServer, queue: DispatchQueue) {
+    init(nw: NWConnection, ticket: AndroidLinkAdmission.Ticket, isUsb: Bool = false, server: AndroidLinkServer, queue: DispatchQueue) {
         self.nw = nw
         self.ticket = ticket
+        self.isUsb = isUsb
         self.server = server
         self.queue = queue
     }
@@ -281,7 +284,7 @@ final class AndroidLinkConnection: @unchecked Sendable {
     // MARK: Reading
 
     private func receive() {
-        nw.receive(minimumIncompleteLength: 1, maximumLength: 16 * 1024) { [weak self] data, _, isComplete, error in
+        nw.receive(minimumIncompleteLength: 1, maximumLength: 128 * 1024) { [weak self] data, _, isComplete, error in
             guard let self, !self.ended else { return }
             if let data, !data.isEmpty {
                 guard let lines = self.reader.feed(data) else {
@@ -415,7 +418,7 @@ final class AndroidLinkConnection: @unchecked Sendable {
         var welcome: [String: Any] = ["type": "welcome", "v": AndroidLinkProtocol.version, "desktop": server.computerName, "os": "macos"]
         if !caps.offered.isEmpty { welcome["caps"] = caps.offered }
         sendLine(AndroidLinkProtocol.json(welcome))
-        subscription = server.hubRef.subscribe(caps: caps, device: peerDeviceName, now: AndroidLinkProtocol.nowMs()) { [weak self] out in
+        subscription = server.hubRef.subscribe(caps: caps, device: peerDeviceName, isUsb: isUsb, now: AndroidLinkProtocol.nowMs()) { [weak self] out in
             self?.deliver(out) ?? false
         }
         return true

@@ -22,7 +22,7 @@ struct FlowAnnouncement: Equatable, Identifiable {
     /// An SF Symbol.
     var symbol: String
     /// Its colour.
-    var tint: String = "#FB923C"
+    var tint: String = "#10B981"
     var text: String
     /// The button's title, if there is something to do.
     var action: String?
@@ -575,11 +575,12 @@ private struct FlowSandroidView: View {
     }
 
     var body: some View {
-        TimelineView(.animation(paused: !active)) { timeline in
+        TimelineView(.animation(minimumInterval: SandroidFrameClock.interval(fps: SandroidFrameClock.miniFPS),
+                                paused: !active)) { timeline in
             let frame = timeline.date   // redraw on every tick, as in MiniBotCanvasView
             Canvas { context, size in
                 _ = frame
-                SandroidFrameClock.advance(engine)
+                SandroidFrameClock.advance(engine, fps: SandroidFrameClock.miniFPS)
                 engine.draw(context: context, size: size)
             }
         }

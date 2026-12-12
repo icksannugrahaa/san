@@ -70,7 +70,7 @@ object Diagnostics {
      */
     fun report(appVersion: String, androidVersion: String, device: String, results: List<Pair<DiagStep, DiagResult>>, hostMasked: String, via: String): String =
         buildString {
-            appendLine("SAN for Android $appVersion · Android $androidVersion · $device")
+            appendLine("SAN $appVersion · Android $androidVersion · $device")
             appendLine("Computer: $hostMasked · connected via: $via")
             for ((step, r) in results) {
                 appendLine(

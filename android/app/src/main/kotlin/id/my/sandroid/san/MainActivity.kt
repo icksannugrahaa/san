@@ -20,6 +20,7 @@ import android.media.projection.MediaProjectionManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -124,6 +125,7 @@ import id.my.sandroid.san.ui.HeroCard
 import id.my.sandroid.san.ui.RecentPanel
 import id.my.sandroid.san.ui.BarClearance
 import id.my.sandroid.san.ui.BottomBar
+import id.my.sandroid.san.ui.NavigationRailBar
 import id.my.sandroid.san.ui.PairConfirm
 import id.my.sandroid.san.ui.ScanScreen
 import id.my.sandroid.san.ui.SessionScreen
@@ -155,13 +157,14 @@ class MainActivity : ComponentActivity() {
         val data = result.data
         if (result.resultCode == RESULT_OK && data != null) {
             val p = model.syncHub.screenRequestParams
+            val usb = model.isUsbConnected
             id.my.sandroid.san.sync.ScreenMirrorService.start(
                 this,
                 result.resultCode,
                 data,
-                maxWidth = p.maxWidth,
-                quality = p.quality,
-                fps = p.fps,
+                maxWidth = if (usb) 460 else minOf(p.maxWidth, 420),
+                quality = if (usb) 54 else minOf(p.quality, 48),
+                fps = if (usb) 24 else 15,
             )
             model.message = "Screen Monitor active"
         } else {
@@ -202,50 +205,64 @@ class MainActivity : ComponentActivity() {
                     bars.isAppearanceLightNavigationBars = lightPage
                 }
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    Box(Modifier.fillMaxSize().windowInsetsPadding(if (screen == Screen.HOME || screen == Screen.SCAN) WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom) else WindowInsets.safeDrawing)) {
+                    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(if (screen == Screen.HOME || screen == Screen.SCAN) WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom) else WindowInsets.safeDrawing)) {
+                        val useRail = maxWidth >= 600.dp
                         val tabs = Nav.tabs()
                         val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
                         val barVisible = Nav.barVisible(screen, keyboardOpen)
+                        val hasUnsavedShelfFiles = model.syncHub.fileHistory.any { !it.savedToDevice }
                         BackHandler(enabled = Nav.back(screen) != null) { Nav.back(screen)?.let { screen = it } }
-                        // Chat keeps its message box above the bar; Home and Settings scroll under it (their own bottom padding).
-                        Box(Modifier.fillMaxSize().padding(bottom = if (barVisible && screen == Screen.CHAT) BarClearance else 0.dp)) {
-                        when (screen) {
-                            Screen.SCAN -> ScanScreen(
-                                onBack = { screen = Screen.HOME },
-                                // True if it was a pairing code: the camera is released and the user is asked to confirm.
-                                onText = { text -> model.requestPairing(text).also { if (it) screen = Screen.HOME } },
-                            )
-                            Screen.CHAT -> ChatScreen(model, onHome = { screen = Screen.HOME }, onSettings = { screen = Screen.SETTINGS })
-                            Screen.SESSION -> SessionScreen(model, detailPill.orEmpty(), onBack = { screen = Screen.HOME })
-                            Screen.GALLERY -> Gallery(onBack = { screen = Screen.SETTINGS })
-                            Screen.SETTINGS -> SettingsScreen(
-                                model, onHistory = { screen = Screen.HISTORY },
-                                onGallery = { screen = Screen.GALLERY }, onWardrobe = { screen = Screen.WARDROBE }, onOverlay = ::setOverlay,
-                                onDiagnostics = { screen = Screen.DIAGNOSTICS }, onLicences = { screen = Screen.LICENCES },
-                                onSyncHub = { screen = Screen.SYNC },
-                            )
-                            Screen.SYNC -> SyncHubScreen(
-                                model = model,
-                                onBack = { screen = Screen.SETTINGS },
-                                onRequestScreenShare = ::requestScreenShare,
-                            )
-                            Screen.LICENCES -> LicencesScreen(onBack = { screen = Screen.SETTINGS })
-                            Screen.WARDROBE -> WardrobeScreen(model, onBack = { screen = Screen.SETTINGS })
-                            Screen.DIAGNOSTICS -> DiagnosticsScreen(model, onBack = { screen = Screen.SETTINGS })
-                            Screen.HISTORY -> HistoryScreen(model, onBack = { screen = Screen.SETTINGS })
-                            Screen.HOME -> if (model.mode == Mode.NONE) PairingScreen(model, onScan = { screen = Screen.SCAN }, onAbout = { screen = Screen.SETTINGS }) else Home(
-                                model, onApprove = ::approve, onOverlay = ::setOverlay,
-                                onSession = { detailPill = it; screen = Screen.SESSION },
-                                onScan = { screen = Screen.SCAN }, onReview = { closedApproval = null }, onQuestion = { questionPill = it },
-                                onHistory = { screen = Screen.HISTORY }, onDiagnostics = { screen = Screen.DIAGNOSTICS },
-                                onLaunch = { model.launchReset(); launchOpen = true },
-                            )
+                        Row(Modifier.fillMaxSize()) {
+                            if (barVisible && useRail) {
+                                NavigationRailBar(
+                                    tabs, Nav.tabOf(screen), onSelect = { screen = Nav.screenOf(it) },
+                                    alert = model.approvals.isNotEmpty(),
+                                    syncAlert = hasUnsavedShelfFiles,
+                                )
+                            }
+                            // Chat & Sync keep content clear above the bottom bar on phones; on foldables the side rail leaves full vertical height.
+                            val bottomPad = if (barVisible && !useRail && (screen == Screen.CHAT || screen == Screen.SYNC)) BarClearance else 0.dp
+                            Box(Modifier.weight(1f).fillMaxSize().padding(bottom = bottomPad)) {
+                            when (screen) {
+                                Screen.SCAN -> ScanScreen(
+                                    onBack = { screen = Screen.HOME },
+                                    // True if it was a pairing code: the camera is released and the user is asked to confirm.
+                                    onText = { text -> model.requestPairing(text).also { if (it) screen = Screen.HOME } },
+                                )
+                                Screen.CHAT -> ChatScreen(model, onHome = { screen = Screen.HOME }, onSettings = { screen = Screen.SETTINGS })
+                                Screen.SESSION -> SessionScreen(model, detailPill.orEmpty(), onBack = { screen = Screen.HOME })
+                                Screen.GALLERY -> Gallery(onBack = { screen = Screen.SETTINGS })
+                                Screen.SETTINGS -> SettingsScreen(
+                                    model, onHistory = { screen = Screen.HISTORY },
+                                    onGallery = { screen = Screen.GALLERY }, onWardrobe = { screen = Screen.WARDROBE }, onOverlay = ::setOverlay,
+                                    onDiagnostics = { screen = Screen.DIAGNOSTICS }, onLicences = { screen = Screen.LICENCES },
+                                    onSyncHub = { screen = Screen.SYNC },
+                                )
+                                Screen.SYNC -> SyncHubScreen(
+                                    model = model,
+                                    onBack = null,
+                                    onRequestScreenShare = ::requestScreenShare,
+                                )
+                                Screen.LICENCES -> LicencesScreen(onBack = { screen = Screen.SETTINGS })
+                                Screen.WARDROBE -> WardrobeScreen(model, onBack = { screen = Screen.SETTINGS })
+                                Screen.DIAGNOSTICS -> DiagnosticsScreen(model, onBack = { screen = Screen.SETTINGS })
+                                Screen.HISTORY -> HistoryScreen(model, onBack = { screen = Screen.SETTINGS })
+                                Screen.HOME -> if (model.mode == Mode.NONE) PairingScreen(model, onScan = { screen = Screen.SCAN }, onAbout = { screen = Screen.SETTINGS }) else Home(
+                                    model, onApprove = ::approve, onOverlay = ::setOverlay,
+                                    onSession = { detailPill = it; screen = Screen.SESSION },
+                                    onScan = { screen = Screen.SCAN }, onReview = { closedApproval = null }, onQuestion = { questionPill = it },
+                                    onHistory = { screen = Screen.HISTORY }, onDiagnostics = { screen = Screen.DIAGNOSTICS },
+                                    onLaunch = { model.launchReset(); launchOpen = true },
+                                )
+                            }
+                            }
                         }
-                        }
-                        if (barVisible) {
+                        if (barVisible && !useRail) {
                             BottomBar(
                                 tabs, Nav.tabOf(screen), onSelect = { screen = Nav.screenOf(it) },
-                                alert = model.approvals.isNotEmpty(), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
+                                alert = model.approvals.isNotEmpty(),
+                                syncAlert = hasUnsavedShelfFiles,
+                                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
                             )
                         }
                         // A request for permission rises over whatever is on screen until it is decided or closed.

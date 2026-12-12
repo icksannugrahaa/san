@@ -115,7 +115,7 @@ struct SandoroPill: View {
                 ZStack(alignment: .topTrailing) {
                     ZStack {
                         Capsule()
-                            .fill(isHovered ? Color(hex: task.color).opacity(0.18) : Color(hex: "#0E0F11"))
+                            .fill(isHovered ? Color(hex: task.color).opacity(0.18) : SanTokens.surfaceElevated)
                         Capsule()
                             .stroke(Color(hex: task.color).opacity(isHovered ? 0.55 : 0.14), lineWidth: 1)
                         HStack(spacing: 0) {

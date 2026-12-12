@@ -28,9 +28,13 @@ struct DesktopBotView: View {
     let engine: BotEngine
     @ObservedObject var viewState: DesktopBotViewState
 
+    private static let dancingStates: Set<BotState> = [.idle, .working, .thinking, .searching, .finished]
+
     var body: some View {
-        // 60 fps like the open island (see SandroidFrameClock, #1116).
-        TimelineView(.animation(minimumInterval: SandroidFrameClock.interval(fps: 60),
+        // Adaptive FPS for desktop Sandroid: 10 fps sleeping, 30 fps hovered/active, 15 fps calm.
+        let active = viewState.isHovered || (appState.effectiveState != .idle && appState.effectiveState != .sleeping)
+        let fps: Double = viewState.isSleeping ? 10 : (active ? 30 : 15)
+        TimelineView(.animation(minimumInterval: SandroidFrameClock.interval(fps: fps),
                                 paused: viewState.paused)) { timeline in
             Canvas { ctx, size in
                 _ = timeline.date   // force redraw every tick (see BotCanvasView)
@@ -50,14 +54,13 @@ struct DesktopBotView: View {
                     let spotify = SpotifyController.shared.isPlaying
                         && appState.activeIntegrations.contains(SpotifyController.pillId)
                     guard music || spotify else { return false }
-                    let allowed: Set<BotState> = [.idle, .working, .thinking, .searching, .finished]
-                    return allowed.contains(appState.effectiveState)
+                    return Self.dancingStates.contains(appState.effectiveState)
                     #else
                     return false
                     #endif
                 }()
                 engine.setDancing(dancing)
-                SandroidFrameClock.advance(engine)
+                SandroidFrameClock.advance(engine, fps: fps)
 
                 var c = ctx
                 engine.applyDance(&c, size: size)

@@ -163,7 +163,7 @@ function frontmatterBlock(fm: PageFrontmatter): string {
     "---",
     `id: ${fm.id}`,
     `type: ${fm.type}`,
-    `title: "${fm.title.replace(/"/g, '\\"')}"`,
+    `title: ${JSON.stringify(fm.title)}`,
     `project: ${Array.isArray(fm.project) ? JSON.stringify(fm.project) : fm.project}`,
     `created: ${fm.created}`,
     `updated: ${fm.updated}`,

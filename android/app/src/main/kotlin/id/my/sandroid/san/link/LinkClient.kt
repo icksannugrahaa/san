@@ -127,18 +127,68 @@ fun interface Connector { fun connect(timeoutMs: Int): Socket }
 
 object PinnedTls {
     private const val HANDSHAKE_TIMEOUT_MS = 10_000
+    private const val USB_CONNECT_TIMEOUT_MS = 350
+    private const val USB_PROBE_TIMEOUT_MS = 250
+    const val USB_LOOPBACK = "127.0.0.1"
+    const val USB_DEFAULT_PORT = 47821
 
-    fun connector(p: PairingPayload) = Connector { timeoutMs ->
+    private fun openTls(host: String, port: Int, certSha256: String, timeoutMs: Int): Socket {
         val ctx = SSLContext.getInstance("TLS").apply {
-            init(null, arrayOf(PinnedTrustManager(p.certSha256)), SecureRandom())
+            init(null, arrayOf(PinnedTrustManager(certSha256)), SecureRandom())
         }
         val raw = Socket()
-        raw.connect(InetSocketAddress(p.host, p.port), timeoutMs)
-        val tls = ctx.socketFactory.createSocket(raw, p.host, p.port, true) as javax.net.ssl.SSLSocket
-        tls.enabledProtocols = tls.supportedProtocols.filter { it == "TLSv1.3" || it == "TLSv1.2" }.toTypedArray()
-        tls.soTimeout = HANDSHAKE_TIMEOUT_MS // the TCP connect above is quick (a wrong address must fail fast); the handshake gets longer
-        tls.startHandshake()
+        try {
+            raw.connect(InetSocketAddress(host, port), timeoutMs)
+            val tls = ctx.socketFactory.createSocket(raw, host, port, true) as javax.net.ssl.SSLSocket
+            tls.enabledProtocols = tls.supportedProtocols.filter { it == "TLSv1.3" || it == "TLSv1.2" }.toTypedArray()
+            tls.soTimeout = HANDSHAKE_TIMEOUT_MS // the TCP connect above is quick (a wrong address must fail fast); the handshake gets longer
+            tls.startHandshake()
+            return tls
+        } catch (t: Throwable) {
+            runCatching { raw.close() }
+            throw t
+        }
+    }
+
+    fun connector(p: PairingPayload) = Connector { timeoutMs ->
+        openTls(p.host, p.port, p.certSha256, timeoutMs)
+    }
+
+    /**
+     * Tries the encrypted ADB reverse USB loopback tunnel (`127.0.0.1`) FIRST so a device
+     * connected over both USB and LAN always prefers USB; transparently falls back to LAN.
+     */
+    fun usbFirstConnector(p: PairingPayload, onTransport: (isUsb: Boolean) -> Unit = {}) = Connector { timeoutMs ->
+        val usbPorts = linkedSetOf(USB_DEFAULT_PORT, p.port)
+        for (port in usbPorts) {
+            try {
+                val tls = openTls(USB_LOOPBACK, port, p.certSha256, USB_CONNECT_TIMEOUT_MS)
+                onTransport(true)
+                return@Connector tls
+            } catch (_: Throwable) {
+                // USB tunnel not present on this port; try next or fall back to LAN.
+            }
+        }
+        val tls = openTls(p.host, p.port, p.certSha256, timeoutMs)
+        onTransport(false)
         tls
+    }
+
+    /** Lightweight TCP reachability probe for an active ADB reverse USB tunnel. */
+    fun isUsbTunnelReachable(p: PairingPayload): Boolean {
+        val usbPorts = linkedSetOf(USB_DEFAULT_PORT, p.port)
+        for (port in usbPorts) {
+            val probe = Socket()
+            try {
+                probe.connect(InetSocketAddress(USB_LOOPBACK, port), USB_PROBE_TIMEOUT_MS)
+                return true
+            } catch (_: Throwable) {
+                // Not listening on this loopback port.
+            } finally {
+                runCatching { probe.close() }
+            }
+        }
+        return false
     }
 }
 
@@ -162,6 +212,8 @@ class LinkClient(
     private val connectTimeoutMs: Int = DiscoveryPolicy.SAVED_CONNECT_TIMEOUT_MS,
     /** How long a liveness check ([checkNow]) waits for any answer before it gives the connection up. */
     private val pongWaitMs: Long = 8_000,
+    /** When connected over LAN, periodically probes for USB reverse tunnel to auto-upgrade to USB. */
+    private val usbUpgradeCheck: (() -> Boolean)? = null,
 ) : DesktopLink {
     override val approvals = ApprovalBook(clockMs)
 
@@ -193,6 +245,8 @@ class LinkClient(
     @Volatile private var lastInboundMs = 0L
     /** Set when a liveness check closed the socket itself, so the loss is reported as silence, not as a network error. */
     @Volatile private var probeKilled = false
+    /** Set when a LAN socket was closed on purpose to immediately upgrade to an active USB tunnel. */
+    @Volatile private var usbUpgrading = false
     @Volatile private var out: OutputStream? = null
     @Volatile private var thread: Thread? = null
     private val writeLock = Any()
@@ -200,6 +254,9 @@ class LinkClient(
     private val wake = java.util.concurrent.Semaphore(0)
     /** Android forbids network I/O on the main thread, and the UI calls decide() and stop(): writes happen here. */
     @Volatile private var writer: ExecutorService? = null
+    /** Latest-frame-only slot for screen mirroring so slow sockets never accumulate multi-second lag. */
+    private val pendingScreenFrame = java.util.concurrent.atomic.AtomicReference<ClientMsg.ScreenFrame?>(null)
+    private val screenDrainScheduled = java.util.concurrent.atomic.AtomicBoolean(false)
 
     @Synchronized override fun start() {
         if (running) return
@@ -315,8 +372,47 @@ class LinkClient(
         notificationsOffered && Protocol.CAP_NOTIFICATIONS in caps && queue(ClientMsg.PhoneNotifRemoved(id))
     override fun sendScreenState(active: Boolean, width: Int, height: Int, controlReady: Boolean, error: String?): Boolean =
         screenOffered && Protocol.CAP_SCREEN in caps && queue(ClientMsg.ScreenState(active, width, height, controlReady, error))
-    override fun sendScreenFrame(seq: Int, width: Int, height: Int, data: String): Boolean =
-        screenOffered && Protocol.CAP_SCREEN in caps && queue(ClientMsg.ScreenFrame(seq, width, height, data))
+    override fun sendScreenFrame(seq: Int, width: Int, height: Int, data: String): Boolean {
+        if (!screenOffered || Protocol.CAP_SCREEN !in caps) return false
+        val w = writer
+        if (out == null || w == null) return false
+        pendingScreenFrame.set(ClientMsg.ScreenFrame(seq, width, height, data))
+        if (!screenDrainScheduled.compareAndSet(false, true)) return true
+        return try {
+            w.execute {
+                try {
+                    while (true) {
+                        val next = pendingScreenFrame.getAndSet(null) ?: break
+                        send(next)
+                    }
+                } catch (_: IOException) {
+                    // Socket dropped; reconnect loop handles it cleanly without spamming send errors on frames.
+                } finally {
+                    screenDrainScheduled.set(false)
+                    if (pendingScreenFrame.get() != null && out != null && writer != null) {
+                        // A fresher frame arrived right as we finished draining: kick once more.
+                        if (screenDrainScheduled.compareAndSet(false, true)) {
+                            runCatching {
+                                writer?.execute {
+                                    try {
+                                        val tail = pendingScreenFrame.getAndSet(null)
+                                        if (tail != null) send(tail)
+                                    } catch (_: IOException) {
+                                    } finally {
+                                        screenDrainScheduled.set(false)
+                                    }
+                                }
+                            }.onFailure { screenDrainScheduled.set(false) }
+                        }
+                    }
+                }
+            }
+            true
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            screenDrainScheduled.set(false)
+            false
+        }
+    }
 
     private fun send(m: ClientMsg) {
         val o = out ?: throw IOException("not connected")
@@ -332,10 +428,13 @@ class LinkClient(
             listener.onState(LinkState.CONNECTING)
             var connectedOnce = false
             var lost: LostReason? = null
+            var wasLoopback = false
             probeKilled = false
+            usbUpgrading = false
             try {
                 val s = connector.connect(connectTimeoutMs)
                 socket = s
+                wasLoopback = s.inetAddress?.isLoopbackAddress == true
                 s.soTimeout = readTimeoutMs
                 s.tcpNoDelay = true
                 // The system's own probe of a silent connection; its default delay is long, so the real liveness
@@ -345,10 +444,12 @@ class LinkClient(
                 out = s.getOutputStream()
                 send(ClientMsg.Hello(Protocol.VERSION, pairing.token, deviceName, caps))
                 val pinger = startPinger()
+                val usbWatcher = if (!wasLoopback && usbUpgradeCheck != null) startUsbUpgradeWatcher(s, usbUpgradeCheck) else null
                 try {
                     read(BufferedInputStream(s.getInputStream())) { connectedOnce = true }
                 } finally {
                     pinger.interrupt()
+                    usbWatcher?.interrupt()
                 }
             } catch (e: java.net.SocketTimeoutException) {
                 lost = LostReason.SILENT
@@ -376,17 +477,38 @@ class LinkClient(
             }
             if (fatal) running = false
             if (!running) break
+            // Planned LAN -> USB upgrade: reconnect immediately with zero backoff and no lost-link alarm.
+            if (usbUpgrading) {
+                attempt = 0
+                continue
+            }
             // A link that had been working and ended on its own: say why (a clean end of the stream is the computer closing it).
             if (connectedOnce) listener.onLinkLost(if (probeKilled) LostReason.SILENT else lost ?: LostReason.CLOSED)
             listener.onState(LinkState.DISCONNECTED)
             if (connectedOnce) attempt = 0 else listener.onConnectFailed(attempt + 1)
-            val wait = backoffMs[minOf(attempt, backoffMs.size - 1)]
+            val wait = if (wasLoopback && connectedOnce) 250L else backoffMs[minOf(attempt, backoffMs.size - 1)]
             attempt++
             wake.drainPermits()
             try { wake.tryAcquire(wait, java.util.concurrent.TimeUnit.MILLISECONDS) } catch (_: InterruptedException) { break }
         }
         listener.onState(LinkState.DISCONNECTED)
     }
+
+    private fun startUsbUpgradeWatcher(activeSocket: Socket, probe: () -> Boolean) = Thread({
+        try {
+            while (running && socket === activeSocket) {
+                Thread.sleep(3_500L)
+                if (!running || socket !== activeSocket) break
+                if (probe()) {
+                    usbUpgrading = true
+                    runCatching { activeSocket.close() }
+                    break
+                }
+            }
+        } catch (_: InterruptedException) {
+            // Normal stop or socket closed.
+        }
+    }, "san-usb-upgrade").apply { isDaemon = true; start() }
 
     private fun startPinger() = Thread({
         try {

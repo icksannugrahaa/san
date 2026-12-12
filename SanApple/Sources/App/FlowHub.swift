@@ -191,26 +191,26 @@ enum HubPage: String, CaseIterable, Identifiable {
     }
 }
 
-/// The colors of the SAN Flow window: the island's dark, with SAN's orange.
+/// The colors of the SAN Hub window: Obsidian Slate surfaces with SAN's signature Emerald accent.
 enum HubTheme {
-    /// OLED black: the window and the sidebar.
-    static let window = Color.black
-    static let sidebar = Color.black
-    /// The big card on the right, where the pages are.
-    static let panel = Color(hex: "#0E0F11")
-    static let card = Color(hex: "#18191C")
-    static let field = Color(hex: "#1F2024")
-    static let line = Color.white.opacity(0.07)
-    static let text = Color(hex: "#F5F6F8")
-    static let body = Color(hex: "#E1E3E6")
-    static let secondary = Color(hex: "#8E939C")
-    static let muted = Color(hex: "#6B7079")
-    static let accent = Color(hex: "#FB923C")
-    static let onAccent = Color(hex: "#170C04")
-    static let green = Color(hex: "#34D399")
-    static let red = Color(hex: "#FF453A")
+    /// Obsidian Slate canvas: the window and sidebar.
+    static let window = SanTokens.bg
+    static let sidebar = SanTokens.sidebar
+    /// The elevated content card on the right, where all 41 Hub & Settings pages live.
+    static let panel = SanTokens.surface
+    static let card = SanTokens.surfaceElevated
+    static let field = SanTokens.surfaceHover
+    static let line = SanTokens.border.opacity(0.85)
+    static let text = SanTokens.textPrimary
+    static let body = Color(hex: "#E2E8F0")
+    static let secondary = SanTokens.textSecondary
+    static let muted = SanTokens.textMuted
+    static let accent = SanTokens.accent
+    static let onAccent = SanTokens.onAccent
+    static let green = SanTokens.accentBright
+    static let red = SanTokens.danger
     /// One color per person in a call: you first, then the others.
-    static let speakers: [Color] = ["#3B9EFF", "#34D399", "#A78BFA", "#F7B32B", "#F472B6", "#22D3EE"].map { Color(hex: $0) }
+    static let speakers: [Color] = ["#34D399", "#60A5FA", "#A78BFA", "#F59E0B", "#F472B6", "#22D3EE"].map { Color(hex: $0) }
 
     static func speaker(_ index: Int) -> Color { speakers[max(0, index) % speakers.count] }
 }
@@ -312,10 +312,12 @@ final class FlowHubController {
         win.titlebarAppearsTransparent = true
         win.titleVisibility = .hidden
         win.appearance = NSAppearance(named: .darkAqua)
-        win.backgroundColor = .black
-        win.contentView = NSHostingView(rootView: FlowHubView(router: router, windowState: windowState))
+        win.backgroundColor = NSColor(red: 0.043, green: 0.055, blue: 0.071, alpha: 1) // #0B0E12 Obsidian Slate
+        let hosting = NSHostingView(rootView: FlowHubView(router: router, windowState: windowState))
+        hosting.sizingOptions = []
+        win.contentView = hosting
         windowState.watch(win)
-        win.contentMinSize = NSSize(width: 940, height: 600)
+        win.contentMinSize = NSSize(width: 680, height: 520)
         win.isReleasedWhenClosed = false
         win.setFrameAutosaveName("SanFlowWindow")
         if !win.setFrameUsingName("SanFlowWindow") { win.center() }
@@ -369,7 +371,7 @@ struct FlowHubView: View {
                         .fill(HubTheme.panel)
                 )
                 .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.white.opacity(0.07)))
+                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(HubTheme.line))
                 .padding(.top, 10)
                 .padding(.bottom, 10)
                 .padding(.trailing, 10)
@@ -785,11 +787,17 @@ private struct HubSidebarItem: View {
                     .font(.system(size: 14, weight: selected ? .semibold : .regular))
                 Spacer(minLength: 0)
             }
-            .foregroundColor(selected ? HubTheme.text : Color(hex: "#B7BBC2"))
+            .foregroundColor(selected ? SanTokens.accentBright : (hover ? HubTheme.text : HubTheme.secondary))
             .padding(.horizontal, 10)
             .frame(height: 32)
-            .background(RoundedRectangle(cornerRadius: 9)
-                .fill(Color.white.opacity(selected ? 0.08 : (hover ? 0.04 : 0))))
+            .background(
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .fill(selected ? SanTokens.accentSoft : (hover ? SanTokens.surfaceElevated.opacity(0.65) : Color.clear))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .stroke(selected ? SanTokens.accentBorder : Color.clear, lineWidth: 1)
+            )
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

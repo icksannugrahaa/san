@@ -165,7 +165,7 @@ export function patternContext(config: BrainConfig, cache: PatternsCache = readC
   // the skills SAN wrote from these patterns are the patterns themselves, not something to hide them
   const ours = new Set(allPatterns(cache).map(p => p.skillName).filter((n): n is string => !!n));
   const skills = existingSkills(dirs.values()).filter(s => !ours.has(s.name));
-  const skillsKey = crypto.createHash("sha1").update(skills.map(s => `${s.where}/${s.name}`).sort().join("\n")).digest("hex").slice(0, 12);
+  const skillsKey = crypto.createHash("sha256").update(skills.map(s => `${s.where}/${s.name}`).sort().join("\n")).digest("hex").slice(0, 12);
   return { projects, skills, skillsKey };
 }
 

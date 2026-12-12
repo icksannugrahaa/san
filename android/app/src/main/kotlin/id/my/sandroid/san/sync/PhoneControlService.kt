@@ -2,19 +2,31 @@ package id.my.sandroid.san.sync
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.graphics.Path
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.DisplayMetrics
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import id.my.sandroid.san.app.SanApp
 import id.my.sandroid.san.link.ServerMsg
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Optional AccessibilityService enabling remote touch, swipe, navigation keys, and keyboard typing
  * from the paired Mac while Screen Monitor is active.
  */
 class PhoneControlService : AccessibilityService() {
+    private val mainHandler = Handler(Looper.getMainLooper())
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
@@ -33,18 +45,52 @@ class PhoneControlService : AccessibilityService() {
 
     override fun onInterrupt() {}
 
-    private fun performRemoteInput(msg: ServerMsg.ScreenInput): Boolean {
-        val dm = resources.displayMetrics
-        val w = dm.widthPixels.toFloat().coerceAtLeast(1f)
-        val h = dm.heightPixels.toFloat().coerceAtLeast(1f)
+    /** Physical full-screen dimensions matching MediaProjection capture (includes status & nav bars). */
+    private fun physicalScreenSize(): Pair<Float, Float> {
+        val wm = getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+        if (wm != null && Build.VERSION.SDK_INT >= 30) {
+            val bounds = wm.maximumWindowMetrics.bounds
+            if (bounds.width() > 0 && bounds.height() > 0) {
+                return bounds.width().toFloat() to bounds.height().toFloat()
+            }
+        }
+        val dm = DisplayMetrics()
+        @Suppress("DEPRECATION")
+        wm?.defaultDisplay?.getRealMetrics(dm)
+        if (dm.widthPixels > 0 && dm.heightPixels > 0) {
+            return dm.widthPixels.toFloat() to dm.heightPixels.toFloat()
+        }
+        val fallback = resources.displayMetrics
+        return fallback.widthPixels.toFloat().coerceAtLeast(1f) to fallback.heightPixels.toFloat().coerceAtLeast(1f)
+    }
 
-        return when (msg.kind) {
+    private fun runOnMainSync(block: () -> Boolean): Boolean {
+        if (Looper.myLooper() == Looper.getMainLooper()) return block()
+        val result = AtomicBoolean(false)
+        val latch = CountDownLatch(1)
+        mainHandler.post {
+            try {
+                result.set(block())
+            } catch (_: Throwable) {
+                result.set(false)
+            } finally {
+                latch.countDown()
+            }
+        }
+        latch.await(350L, TimeUnit.MILLISECONDS)
+        return result.get()
+    }
+
+    private fun performRemoteInput(msg: ServerMsg.ScreenInput): Boolean = runOnMainSync {
+        val (w, h) = physicalScreenSize()
+
+        when (msg.kind) {
             "tap" -> {
                 val px = (msg.x.toFloat() * w).coerceIn(1f, w - 1f)
                 val py = (msg.y.toFloat() * h).coerceIn(1f, h - 1f)
                 val path = Path().apply { moveTo(px, py) }
                 val gesture = GestureDescription.Builder()
-                    .addStroke(GestureDescription.StrokeDescription(path, 0L, 60L))
+                    .addStroke(GestureDescription.StrokeDescription(path, 0L, 55L))
                     .build()
                 dispatchGesture(gesture, null, null)
             }
@@ -84,8 +130,8 @@ class PhoneControlService : AccessibilityService() {
             }
             "text" -> {
                 val addition = msg.text.orEmpty()
-                if (addition.isEmpty()) return true
-                editFocusedText { current -> current + addition }
+                if (addition.isEmpty()) true
+                else editFocusedText(additionForPasteFallback = addition) { current -> current + addition }
             }
             else -> false
         }
@@ -93,12 +139,41 @@ class PhoneControlService : AccessibilityService() {
 
     private fun findFocusedEditable(): AccessibilityNodeInfo? {
         val focused = findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-        if (focused != null && focused.isEditable) return focused
-        focused?.recycle()
+        if (focused != null) {
+            if (focused.isEditable) return focused
+            focused.recycle()
+        }
+        // Fallback: scan interactive windows (dialogs, Compose overlays, WebViews).
+        for (win in windows.orEmpty()) {
+            val root = win.root ?: continue
+            val found = findFocusedEditableInTree(root)
+            if (found != null) {
+                if (found !== root) root.recycle()
+                return found
+            }
+            root.recycle()
+        }
         return null
     }
 
-    private fun editFocusedText(transform: (String) -> String): Boolean {
+    private fun findFocusedEditableInTree(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        if (node.isEditable && node.isFocused) return node
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            val match = findFocusedEditableInTree(child)
+            if (match != null) {
+                if (match !== child) child.recycle()
+                return match
+            }
+            child.recycle()
+        }
+        return null
+    }
+
+    private fun editFocusedText(
+        additionForPasteFallback: String? = null,
+        transform: (String) -> String,
+    ): Boolean {
         val node = findFocusedEditable() ?: return false
         return try {
             val current = node.text?.toString().orEmpty()
@@ -108,7 +183,15 @@ class PhoneControlService : AccessibilityService() {
             val args = Bundle().apply {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, next)
             }
-            node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+            if (node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
+                true
+            } else if (!additionForPasteFallback.isNullOrEmpty()) {
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                cm?.setPrimaryClip(ClipData.newPlainText("san-remote", additionForPasteFallback))
+                node.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+            } else {
+                false
+            }
         } finally {
             node.recycle()
         }

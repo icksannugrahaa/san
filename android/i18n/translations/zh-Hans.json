@@ -1,6 +1,6 @@
 {
   "strings": {
-    "app_name": "SAN for Android",
+    "app_name": "SAN",
     "about_credit": "SAN for Android，作者 Rhytam Biswas。属于 Icksan Nugraha 的 SAN。",
     "about_repo": "github.com/icksannugrahaa/san",
     "licences_title": "许可证",
@@ -395,7 +395,7 @@
     "lost_unreachable": "手机无法连接到电脑。那边的 SAN 可能已关闭、其手机连接可能已关闭，或者它在另一个网络上。",
     "lost_head": "连接已断开 %1$s，正在重新连接",
     "lost_tries": "（已尝试 %1$d 次）",
-    "battery_step_samsung_1": "打开 设置 > 应用 > SAN for Android > 电池，选择“不受限制”。",
+    "battery_step_samsung_1": "打开 设置 > 应用 > SAN > 电池，选择“不受限制”。",
     "battery_step_samsung_2": "然后进入 设置 > 电池 > 后台使用限制：确认 SAN 不在“休眠应用”或“深度休眠应用”中（把它加入“永不休眠的应用”）。",
     "battery_step_generic": "打开该应用的电池设置，选择“不受限制”（或“不优化”）。",
     "tool_action_other": "做点什么",

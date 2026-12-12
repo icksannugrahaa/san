@@ -10,12 +10,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NavigationTest {
-    @Test fun theBarAlwaysHasHomeChatAndSettingsInThatOrder() {
-        assertEquals(listOf(Tab.HOME, Tab.CHAT, Tab.SETTINGS), Nav.tabs())
+    @Test fun theBarAlwaysHasHomeSyncChatAndSettingsInThatOrder() {
+        assertEquals(listOf(Tab.HOME, Tab.SYNC, Tab.CHAT, Tab.SETTINGS), Nav.tabs())
     }
 
-    @Test fun theBarShowsOnTheThreeRootsOnly() {
-        for (s in listOf(Screen.HOME, Screen.CHAT, Screen.SETTINGS)) assertTrue("$s", Nav.barVisible(s, keyboardOpen = false))
+    @Test fun theBarShowsOnTheFourRootsOnly() {
+        for (s in listOf(Screen.HOME, Screen.SYNC, Screen.CHAT, Screen.SETTINGS)) assertTrue("$s", Nav.barVisible(s, keyboardOpen = false))
         for (s in listOf(Screen.HISTORY, Screen.GALLERY, Screen.DIAGNOSTICS, Screen.LICENCES, Screen.SESSION, Screen.SCAN)) assertFalse("$s", Nav.barVisible(s, false))
     }
 

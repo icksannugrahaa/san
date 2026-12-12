@@ -1,6 +1,6 @@
 {
   "strings": {
-    "app_name": "Android 版 SAN",
+    "app_name": "SAN",
     "about_credit": "Android 版 SAN 由 Rhytam Biswas 開發，是 Icksan Nugraha 的 SAN 專案的一部分。",
     "about_repo": "github.com/icksannugrahaa/san",
     "licences_title": "授權條款",
@@ -395,7 +395,7 @@
     "lost_unreachable": "手機無法連接到電腦。電腦上的 SAN 可能已關閉、手機連線已停用，或電腦位於其他網路。",
     "lost_head": "連線已於 %1$s前中斷，正在重新連線",
     "lost_tries": "（已嘗試 %1$d 次）",
-    "battery_step_samsung_1": "開啟「設定」>「應用程式」>「Android 版 SAN」>「電池」，並選擇「不受限制」。",
+    "battery_step_samsung_1": "開啟「設定」>「應用程式」>「SAN」>「電池」，並選擇「不受限制」。",
     "battery_step_samsung_2": "然後開啟「設定」>「電池」>「背景使用限制」，確認 SAN 不在「休眠應用程式」或「深度休眠應用程式」中，並將其加入「永不休眠的應用程式」。",
     "battery_step_generic": "開啟應用程式的電池設定，選擇「不受限制」或「不要最佳化」。",
     "tool_action_other": "執行操作",

@@ -194,7 +194,7 @@ struct PlansPageContent: View {
         .padding(12)
         .frame(maxWidth: .infinity, minHeight: 300, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .fill(lit ? color.opacity(0.11) : Color(hex: "#141518").opacity(0.94)))
+            .fill(lit ? color.opacity(0.11) : SanTokens.surface.opacity(0.94)))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
             .strokeBorder(lit ? color.opacity(0.7) : Color.white.opacity(0.08), lineWidth: lit ? 1.4 : 1))
         .shadow(color: color.opacity(lit ? 0.3 : 0), radius: 14)
@@ -356,7 +356,7 @@ struct PlansPageContent: View {
                 .background(i % 2 == 0 ? Color.white.opacity(0.03) : Color.clear)
             }
         }
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(hex: "#141518").opacity(0.94)))
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(SanTokens.surface.opacity(0.94)))
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.08)))
     }
@@ -423,7 +423,7 @@ private struct PlanQuestion: View {
             }
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(hex: "#141518").opacity(0.94)))
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(SanTokens.surface.opacity(0.94)))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.08)))
     }
 }
@@ -493,16 +493,16 @@ struct HubPlansButton: View {
                     .lineLimit(1)
                     .fixedSize()
             }
-            .foregroundColor(.white)
+            .foregroundColor(on || hover ? Color(hex: "#ECFDF5") : Color(hex: "#A7F3D0"))
             .padding(.horizontal, 9)
             .padding(.vertical, 4)
             .background(
-                Capsule().fill(LinearGradient(colors: [Color(hex: "#7C5CFF").opacity(on || hover ? 0.55 : 0.35),
-                                                       Color(hex: "#F472B6").opacity(on || hover ? 0.45 : 0.25)],
+                Capsule().fill(LinearGradient(colors: [Color(hex: "#10B981").opacity(on || hover ? 0.34 : 0.16),
+                                                       Color(hex: "#14B8A6").opacity(on || hover ? 0.24 : 0.10)],
                                               startPoint: .leading, endPoint: .trailing))
             )
-            .overlay(Capsule().strokeBorder(Color.white.opacity(0.22)))
-            .shadow(color: Color(hex: "#A78BFA").opacity(on || hover ? 0.6 : 0.35), radius: 8)
+            .overlay(Capsule().strokeBorder(Color(hex: "#34D399").opacity(on || hover ? 0.65 : 0.34), lineWidth: 1))
+            .shadow(color: Color(hex: "#10B981").opacity(on || hover ? 0.35 : 0.12), radius: 6)
             .fixedSize()
         }
         .buttonStyle(.plain)

@@ -3,6 +3,7 @@ import AppKit
 import ApplicationServices
 import CryptoKit
 import Foundation
+import ImageIO
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -25,6 +26,9 @@ final class PhoneBridgeStore: ObservableObject {
     @Published private(set) var connectedCount: Int = 0
     @Published private(set) var connectedDevices: [String] = []
     @Published private(set) var negotiatedCaps = AndroidLinkCaps()
+    @Published private(set) var isUsbTransport = false
+
+    var transportLabel: String { isUsbTransport ? "USB" : "LAN" }
 
     // Mirrored notifications (Android → Mac)
     @Published private(set) var notifications: [PhoneMirroredNotification] = []
@@ -83,6 +87,9 @@ final class PhoneBridgeStore: ObservableObject {
 
     private var inboundFiles: [String: InboundFileTransfer] = [:]
     private var frameTimestamps: [Date] = []
+    private let screenDecodeQueue = DispatchQueue(label: "id.my.sandroid.san.screendecode", qos: .userInteractive)
+    private let latestSeqLock = NSLock()
+    nonisolated(unsafe) private var latestQueuedSeq = 0
     private var recentMacNotifHashes: [String: Date] = [:]
     private var bannerTimer: Timer?
     private var seenBannerKeys: Set<String> = []
@@ -100,12 +107,17 @@ final class PhoneBridgeStore: ObservableObject {
         connectedDevices = devices
         negotiatedCaps = caps
         if count == 0 {
+            isUsbTransport = false
             screenActive = false
             controlReady = false
             approxFps = 0
             inboundFiles.removeAll()
         }
         updateBannerWatcher()
+    }
+
+    func updateTransport(usbActive: Bool) {
+        isUsbTransport = usbActive
     }
 
     // MARK: - Notifications (Android → Mac)
@@ -499,15 +511,18 @@ final class PhoneBridgeStore: ObservableObject {
 
     // MARK: - Phone Screen Monitor & Remote Touch/Keyboard
 
-    func startScreenMirror(maxWidth: Int = 440, quality: Int = 55, fps: Int = 10) {
+    func startScreenMirror(maxWidth: Int? = nil, quality: Int? = nil, fps: Int? = nil) {
         guard canMonitorScreen else { return }
         screenError = nil
+        let targetWidth = maxWidth ?? (isUsbTransport ? 460 : 420)
+        let targetQuality = quality ?? (isUsbTransport ? 54 : 48)
+        let targetFps = fps ?? (isUsbTransport ? 24 : 15)
         AndroidLinkService.shared.sendScreenLine([
             "type": "screenControl",
             "action": "start",
-            "maxWidth": maxWidth,
-            "quality": quality,
-            "fps": fps,
+            "maxWidth": targetWidth,
+            "quality": targetQuality,
+            "fps": targetFps,
         ])
     }
 
@@ -532,15 +547,33 @@ final class PhoneBridgeStore: ObservableObject {
     }
 
     func receiveScreenFrame(seq: Int, width: Int, height: Int, data: String) {
-        guard let bytes = Data(base64Encoded: data), let img = NSImage(data: bytes) else { return }
-        screenActive = true
-        screenWidth = width
-        screenHeight = height
-        latestFrame = img
-        let now = Date()
-        frameTimestamps.append(now)
-        frameTimestamps.removeAll { now.timeIntervalSince($0) > 1.0 }
-        approxFps = frameTimestamps.count
+        latestSeqLock.lock()
+        latestQueuedSeq = seq
+        latestSeqLock.unlock()
+        screenDecodeQueue.async { [weak self] in
+            guard let self else { return }
+            self.latestSeqLock.lock()
+            let currentLatest = self.latestQueuedSeq
+            self.latestSeqLock.unlock()
+            // Drop stale frames if a newer frame already arrived so latency stays minimal.
+            guard seq >= currentLatest else { return }
+            guard let bytes = Data(base64Encoded: data), let cgSource = CGImageSourceCreateWithData(bytes as CFData, nil),
+                  let cgImage = CGImageSourceCreateImageAtIndex(cgSource, 0, nil) else { return }
+            let w = width > 0 ? width : cgImage.width
+            let h = height > 0 ? height : cgImage.height
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let img = NSImage(cgImage: cgImage, size: NSSize(width: w, height: h))
+                self.screenActive = true
+                self.screenWidth = width
+                self.screenHeight = height
+                self.latestFrame = img
+                let now = Date()
+                self.frameTimestamps.append(now)
+                self.frameTimestamps.removeAll { now.timeIntervalSince($0) > 1.0 }
+                self.approxFps = self.frameTimestamps.count
+            }
+        }
     }
 
     func sendTap(normX: Double, normY: Double) {

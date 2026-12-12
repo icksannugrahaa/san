@@ -1,6 +1,6 @@
 {
   "strings": {
-    "app_name": "SAN untuk Android",
+    "app_name": "SAN",
     "about_credit": "SAN untuk Android, oleh Rhytam Biswas. Bagian dari SAN oleh Icksan Nugraha.",
     "about_repo": "github.com/icksannugrahaa/san",
     "licences_title": "Lisensi",
@@ -395,7 +395,7 @@
     "lost_unreachable": "Ponsel tidak dapat menjangkau komputer. SAN mungkin tertutup di sana, tautan ponselnya mungkin nonaktif, atau komputer berada di jaringan lain.",
     "lost_head": "Koneksi terputus %1$s lalu, menyambung kembali",
     "lost_tries": "(%1$d percobaan)",
-    "battery_step_samsung_1": "Buka Pengaturan > Aplikasi > SAN untuk Android > Baterai dan pilih Tidak dibatasi.",
+    "battery_step_samsung_1": "Buka Pengaturan > Aplikasi > SAN > Baterai dan pilih Tidak dibatasi.",
     "battery_step_samsung_2": "Lalu Pengaturan > Baterai > Batas penggunaan latar belakang: pastikan SAN tidak ada di Aplikasi tidur atau Aplikasi tidur lelap (tambahkan ke Aplikasi yang tidak pernah tidur).",
     "battery_step_generic": "Buka pengaturan baterai aplikasi dan pilih Tidak dibatasi (atau Jangan optimalkan).",
     "tool_action_other": "melakukan sesuatu",

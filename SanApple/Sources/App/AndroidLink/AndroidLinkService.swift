@@ -90,6 +90,12 @@ final class AndroidLinkAppHost: AndroidLinkHost, @unchecked Sendable {
         }
     }
 
+    func onTransportChange(usbActive: Bool) {
+        Task { @MainActor in
+            PhoneBridgeStore.shared.updateTransport(usbActive: usbActive)
+        }
+    }
+
     func onClipSync(device: String, id: String, text: String, app: String?, pinned: Bool, ts: UInt64) {
         Task { @MainActor in
             let date = ts > 0 ? Date(timeIntervalSince1970: TimeInterval(ts) / 1000.0) : Date()
@@ -177,6 +183,7 @@ final class AndroidLinkService: ObservableObject {
     private var identity: AndroidLinkIdentity?
     private var cancellable: AnyCancellable?
     private let store = AndroidLinkKeychainStore()
+    private let usbBridge = AndroidLinkUsbBridge()
 
     nonisolated static func log(_ message: String) {
         appendAppLog("AndroidLink.log", message)
@@ -223,6 +230,7 @@ final class AndroidLinkService: ObservableObject {
     }
 
     private func stop() {
+        usbBridge.stop()
         cancellable = nil
         server?.stop()
         server = nil
@@ -249,6 +257,7 @@ final class AndroidLinkService: ObservableObject {
             running = true
             error = nil
             Self.log("listening on port \(p)")
+            usbBridge.start(port: p)
             publish()
         case .failed(let message):
             // Nothing is left half running: the listener is gone, so is everything else.
@@ -467,6 +476,125 @@ enum AndroidLinkNetwork {
         guard inet_ntop(AF_INET, &address, &buffer, socklen_t(INET_ADDRSTRLEN)) != nil else { return nil }
         let text = String(cString: buffer)
         return text == "0.0.0.0" ? nil : text
+    }
+}
+
+// MARK: - Automatic USB Reverse Tunnel Bridge (USB prioritized over LAN)
+
+/// Keeps `adb reverse tcp:47821 tcp:<port>` active for every USB-connected Android device so SAN
+/// automatically upgrades from Wi-Fi LAN to ultra-low-latency encrypted USB whenever plugged in.
+final class AndroidLinkUsbBridge: @unchecked Sendable {
+    private let queue = DispatchQueue(label: "id.my.sandroid.san.usbbridge", qos: .utility)
+    private var timer: DispatchSourceTimer?
+    private var activePort: UInt16 = 0
+    private var forwardedSerials: Set<String> = []
+    private var cachedAdbPath: String?
+    private var hasCheckedAdbPath = false
+    private var currentInterval: TimeInterval = 0
+
+    func start(port: UInt16) {
+        queue.async { [self] in
+            if activePort != port {
+                forwardedSerials.removeAll()
+                activePort = port
+            }
+            scheduleTimer(interval: 5.0, initialDelay: 0.3)
+        }
+    }
+
+    func stop() {
+        queue.async { [self] in
+            timer?.cancel()
+            timer = nil
+            currentInterval = 0
+            forwardedSerials.removeAll()
+            activePort = 0
+        }
+    }
+
+    private func scheduleTimer(interval: TimeInterval, initialDelay: TimeInterval) {
+        guard currentInterval != interval || timer == nil else { return }
+        timer?.cancel()
+        currentInterval = interval
+        let t = DispatchSource.makeTimerSource(queue: queue)
+        t.schedule(deadline: .now() + initialDelay, repeating: interval, leeway: .seconds(1))
+        t.setEventHandler { [weak self] in self?.syncUsbDevices() }
+        timer = t
+        t.resume()
+    }
+
+    private func syncUsbDevices() {
+        guard activePort > 0 else { return }
+        if !hasCheckedAdbPath {
+            cachedAdbPath = Self.locateAdb()
+            hasCheckedAdbPath = true
+        }
+        guard let adb = cachedAdbPath else { return }
+        guard let output = Self.run(adb, args: ["devices"]) else { return }
+        var current: Set<String> = []
+        for rawLine in output.split(separator: "\n") {
+            let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+            if line.isEmpty || line.hasPrefix("List of devices") || line.hasPrefix("*") { continue }
+            let parts = line.split(whereSeparator: { $0 == "\t" || $0 == " " })
+            if parts.count >= 2, parts[1] == "device" {
+                let serial = String(parts[0])
+                // Ignore wireless ADB endpoints (ip:port) so only true USB cables trigger USB tunnel.
+                if !serial.contains(":") { current.insert(serial) }
+            }
+        }
+        let added = current.subtracting(forwardedSerials)
+        forwardedSerials = current
+        let port = activePort
+        for serial in added {
+            _ = Self.run(adb, args: ["-s", serial, "reverse", "tcp:\(AndroidLinkProtocol.defaultPort)", "tcp:\(port)"])
+            if port != AndroidLinkProtocol.defaultPort {
+                _ = Self.run(adb, args: ["-s", serial, "reverse", "tcp:\(port)", "tcp:\(port)"])
+            }
+            AndroidLinkService.log("USB reverse tunnel ready for \(serial) (tcp:\(AndroidLinkProtocol.defaultPort) -> \(port))")
+        }
+        // Back off to 12s once USB forwarding is active to avoid frequent adb subprocess spawns;
+        // scan every 5s when waiting for a USB cable to be plugged in.
+        let desiredInterval: TimeInterval = current.isEmpty ? 5.0 : 12.0
+        if desiredInterval != currentInterval {
+            scheduleTimer(interval: desiredInterval, initialDelay: desiredInterval)
+        }
+    }
+
+    private static func locateAdb() -> String? {
+        let home = NSHomeDirectory()
+        let candidates = [
+            "/opt/homebrew/bin/adb",
+            "/usr/local/bin/adb",
+            "\(home)/Library/Android/sdk/platform-tools/adb",
+            "/usr/bin/adb",
+        ]
+        for path in candidates where FileManager.default.isExecutableFile(atPath: path) {
+            return path
+        }
+        return nil
+    }
+
+    private static func run(_ executable: String, args: [String]) -> String? {
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: executable)
+        proc.arguments = args
+        let pipe = Pipe()
+        proc.standardOutput = pipe
+        proc.standardError = FileHandle.nullDevice
+        let done = DispatchSemaphore(value: 0)
+        proc.terminationHandler = { _ in done.signal() }
+        do {
+            try proc.run()
+        } catch {
+            return nil
+        }
+        if done.wait(timeout: .now() + 2.5) == .timedOut {
+            proc.terminate()
+            return nil
+        }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        guard proc.terminationStatus == 0 else { return nil }
+        return String(data: data, encoding: .utf8)
     }
 }
 

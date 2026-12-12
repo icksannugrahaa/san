@@ -1,7 +1,7 @@
 {
   "_about": "English source for the Android app (English only). Edit this file, then run: node android/scripts/gen-strings.mjs . Placeholders are %1$s style.",
   "strings": {
-    "app_name": "SAN for Android",
+    "app_name": "SAN",
     "about_credit": "SAN for Android, by Rhytam Biswas. Part of SAN by Icksan Nugraha.",
     "about_repo": "github.com/icksannugrahaa/san",
     "licences_title": "Licences",
@@ -396,7 +396,7 @@
     "lost_unreachable": "The phone cannot reach the computer. SAN may be closed there, its phone link may be off, or it is on another network.",
     "lost_head": "Connection lost %1$s ago, reconnecting",
     "lost_tries": "(%1$d tries)",
-    "battery_step_samsung_1": "Open Settings > Apps > SAN for Android > Battery and choose Unrestricted.",
+    "battery_step_samsung_1": "Open Settings > Apps > SAN > Battery and choose Unrestricted.",
     "battery_step_samsung_2": "Then Settings > Battery > Background usage limits: make sure SAN is not in Sleeping apps or Deep sleeping apps (add it to Never sleeping apps).",
     "battery_step_generic": "Open the app's battery setting and choose Unrestricted (or Don't optimise).",
     "tool_action_other": "do something",
@@ -497,11 +497,29 @@
     "mute_agents_hint": "Finished, failed and limit notices of the agents you pick stay quiet. Requests and questions always come through."
   },
   "plurals": {
-    "widget_n_waiting": {"one": "%1$d waiting", "other": "%1$d waiting"},
-    "glance_requests": {"one": "%1$d request to approve", "other": "%1$d requests to approve"},
-    "glance_questions": {"one": "%1$d question from an agent", "other": "%1$d questions from agents"},
-    "glance_stopped": {"one": "%1$d agent stopped", "other": "%1$d agents stopped"},
-    "glance_working_many": {"one": "%1$d agent is working", "other": "%1$d agents are working"},
-    "spoken_waiting_you": {"one": "%1$d waiting for you", "other": "%1$d waiting for you"}
+    "widget_n_waiting": {
+      "one": "%1$d waiting",
+      "other": "%1$d waiting"
+    },
+    "glance_requests": {
+      "one": "%1$d request to approve",
+      "other": "%1$d requests to approve"
+    },
+    "glance_questions": {
+      "one": "%1$d question from an agent",
+      "other": "%1$d questions from agents"
+    },
+    "glance_stopped": {
+      "one": "%1$d agent stopped",
+      "other": "%1$d agents stopped"
+    },
+    "glance_working_many": {
+      "one": "%1$d agent is working",
+      "other": "%1$d agents are working"
+    },
+    "spoken_waiting_you": {
+      "one": "%1$d waiting for you",
+      "other": "%1$d waiting for you"
+    }
   }
 }

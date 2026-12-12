@@ -126,6 +126,7 @@ final class IslandWindowController: NSWindowController {
             .environmentObject(AppState.shared)
             .environment(\.layoutDirection, .leftToRight)
             .modifier(AppReviewAsker()))
+        hosting.sizingOptions = []
         hosting.frame = NSRect(origin: .zero, size: contentSize)
         hosting.autoresizingMask = [.width, .height]
 
@@ -217,7 +218,7 @@ final class IslandWindowController: NSWindowController {
             .sink { [weak self] newView in
                 guard let self else { return }
                 #if !APPSTORE
-                let needsKey = newView == .prompt || newView == .launch || newView == .totp || newView == .clips || newView == .devTools || newView == .passwords || newView == .phone || newView == .upload
+                let needsKey = newView == .prompt || newView == .launch || newView == .totp || newView == .tempMail || newView == .clips || newView == .devTools || newView == .passwords || newView == .phone || newView == .upload
                 #else
                 let needsKey = newView == .prompt || newView == .launch || newView == .upload
                 #endif
@@ -369,7 +370,7 @@ final class IslandWindowController: NSWindowController {
         // An approval, or an email prepared by voice, stays open until I click.
         #if !APPSTORE
         fsm.isAutoCollapseSuspended = {
-            AppState.shared.mode == .expanded && (AppState.shared.view == .cleanStorage || AppState.shared.view == .clips || AppState.shared.view == .totp || AppState.shared.view == .devTools || AppState.shared.view == .passwords || AppState.shared.view == .phone || AppState.shared.view == .upload || AppState.shared.view == .mainMenu)
+            AppState.shared.mode == .expanded && (AppState.shared.view == .cleanStorage || AppState.shared.view == .clips || AppState.shared.view == .totp || AppState.shared.view == .tempMail || AppState.shared.view == .devTools || AppState.shared.view == .passwords || AppState.shared.view == .phone || AppState.shared.view == .upload || AppState.shared.view == .mainMenu)
         }
         // A WhatsApp reply being typed holds the island open, like a voice mail draft.
         fsm.isHeldOpen = { AppState.shared.pendingApproval != nil || AppState.shared.voiceMailDraft != nil
@@ -439,11 +440,11 @@ final class IslandWindowController: NSWindowController {
     // pointer is near the island; 8 Hz (with timer tolerance) while it is hidden and the pointer
     // is elsewhere, so a hidden island costs next to nothing (CLAUDE.md: 0 % CPU when hidden).
 
-    private static let fastPoll: TimeInterval = 1.0 / 60.0
+    private static let fastPoll: TimeInterval = 1.0 / 30.0
     /// Sandroid held by the pointer: 120 Hz, so he glides on a ProMotion screen.
     private static let dragPoll: TimeInterval = 1.0 / 120.0
-    private static let nearPoll: TimeInterval = 1.0 / 20.0
-    private static let idlePoll: TimeInterval = 1.0 / 8.0
+    private static let nearPoll: TimeInterval = 1.0 / 15.0
+    private static let idlePoll: TimeInterval = 1.0 / 5.0
     private var pollInterval: TimeInterval = 0
 
     /// Screen asleep or locked: nothing to hover, the poll stops entirely.
@@ -458,8 +459,8 @@ final class IslandWindowController: NSWindowController {
             // Scheduled on the main run loop: already on the main actor, no Task per tick.
             MainActor.assumeIsolated { self?.pollFrame() }
         }
-        // A few ms of slack lets macOS group our wakeups with others; hover is unaffected.
-        timer.tolerance = interval == Self.idlePoll ? 0.04 : interval == Self.nearPoll ? 0.01 : 0.004
+        // Timer coalescing slack lets macOS batch our wakeups with others; hover is unaffected.
+        timer.tolerance = interval == Self.idlePoll ? 0.06 : interval == Self.nearPoll ? 0.015 : 0.005
         RunLoop.main.add(timer, forMode: .common)
         frameTimer = timer
     }
@@ -1035,7 +1036,7 @@ final class IslandWindowController: NSWindowController {
                 self.fsm.userInteracted()
                 self.pendingIslandClick = true
                 #if !APPSTORE
-                if self.state.mode == .expanded && (self.state.view == .prompt || self.state.view == .launch || self.state.view == .totp || self.state.view == .clips || self.state.view == .devTools || self.state.view == .passwords || self.state.view == .phone || self.state.view == .upload) {
+                if self.state.mode == .expanded && (self.state.view == .prompt || self.state.view == .launch || self.state.view == .totp || self.state.view == .tempMail || self.state.view == .clips || self.state.view == .devTools || self.state.view == .passwords || self.state.view == .phone || self.state.view == .upload) {
                     self.islandPanel.makeKey()
                 }
                 #else
@@ -2300,22 +2301,34 @@ func islandSize(mode: IslandMode, view: IslandView,
         #endif
         return (nw + extra, nh)
     case .expanded:
+        let heldOpen = AppState.shared.pendingApproval != nil || AppState.shared.voiceMailDraft != nil
+        let avoidsNotch = AppState.shared.hasNotch && !corner
+        func extraRail(_ w: CGFloat) -> CGFloat {
+            if view == .greeting || view == .confused { return 0 }
+            let hasOverflow = AppState.shared.headerMenu.hasHeaderOverflow(
+                islandWidth: w, notchWidth: nw, avoidsNotch: avoidsNotch, heldOpen: heldOpen, state: AppState.shared
+            )
+            return hasOverflow ? 28 : 0
+        }
         if AppState.shared.islandEnlarged {
             let frame = IslandWindowController.currentScreen?.visibleFrame
-            return (min(900, max(1, (frame?.width ?? 980) - 2 * IslandPlacement.margin)),
-                    min(500, max(1, (frame?.height ?? 560) - 2 * IslandPlacement.margin)))
+            let w = min(900, max(1, (frame?.width ?? 980) - 2 * IslandPlacement.margin))
+            let h = min(500, max(1, (frame?.height ?? 560) - 2 * IslandPlacement.margin))
+            return (w, h)
         }
         if corner && view == .overview {
             let s = MailLayout.detailHeight != nil ? IslandPlacement.homeReadingSize : IslandPlacement.homeSize
-            return (s.width, s.height)
+            return (s.width, s.height + extraRail(s.width))
         }
         let layout = IslandConst.viewLayouts[view] ?? ViewLayout(height: 160, botX: 68, botY: nil, botDiameter: 58, agentMode: .none)
+        let w = IslandConst.expandedWidth
+        let rail = extraRail(w)
         if view == .question, let h = QuestionLayout.height {
-            return (IslandConst.expandedWidth, h)
+            return (w, h + rail)
         }
         if view == .overview, let h = MailLayout.detailHeight {
-            return (IslandConst.expandedWidth, h)
+            return (w, h + rail)
         }
-        return (IslandConst.expandedWidth, layout.height)
+        return (w, layout.height + rail)
     }
 }

@@ -634,7 +634,7 @@ private func drawHeader(_ ctx: CGContext, alpha: Double) {
     ctx.saveGState()
     ctx.setAlpha(CGFloat(alpha))
     gRR(ctx, 18, 4, 44, 26, 13)
-    ctx.setFillColor(gHex("#1D1F23")); ctx.fillPath()
+    ctx.setFillColor(gHex("#10B981")); ctx.fillPath()
     ctx.setFillColor(gHex("#F5F6F8"))
     ctx.beginPath()
     ctx.move(to: CGPoint(x: 33, y: 20)); ctx.addLine(to: CGPoint(x: 40, y: 13))
@@ -677,7 +677,7 @@ private func drawGreeting(_ ctx: CGContext, size: CGSize, t: Double,
         ctx.saveGState()
         ctx.setAlpha(CGFloat(p.card))
         gRR(ctx, GCARD.minX, GCARD.minY, GCARD.width, GCARD.height, GCARD_R)
-        ctx.setFillColor(gHex("#141518")); ctx.fillPath()
+        ctx.setFillColor(gHex("#12171E")); ctx.fillPath()
         ctx.restoreGState()
 
         ctx.saveGState()

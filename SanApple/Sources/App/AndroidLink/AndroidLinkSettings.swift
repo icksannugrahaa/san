@@ -12,19 +12,19 @@ import SwiftUI
 // the link) is shown only after a click, as on Windows/Linux, because whoever holds it can pair.
 
 enum AndroidLinkQR {
-    /// The link as a QR code, black on white with a quiet zone, scaled up without smoothing.
+    private static let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+
+    /// The link as a QR code, black on white with a quiet zone, rasterized crisply without smoothing.
     static func image(for text: String, side: CGFloat = 180) -> NSImage? {
         let filter = CIFilter.qrCodeGenerator()
         filter.message = Data(text.utf8)
         filter.correctionLevel = "M"
-        guard let output = filter.outputImage else { return nil }
+        guard let output = filter.outputImage, output.extent.width > 0 else { return nil }
         let scale = max(1, floor(side / output.extent.width))
         let scaled = output.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
         let padded = scaled.composited(over: CIImage(color: .white).cropped(to: scaled.extent.insetBy(dx: -12, dy: -12)))
-        let rep = NSCIImageRep(ciImage: padded)
-        let image = NSImage(size: rep.size)
-        image.addRepresentation(rep)
-        return image
+        guard let cg = ciContext.createCGImage(padded, from: padded.extent) else { return nil }
+        return NSImage(cgImage: cg, size: NSSize(width: padded.extent.width, height: padded.extent.height))
     }
 }
 

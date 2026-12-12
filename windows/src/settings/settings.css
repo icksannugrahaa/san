@@ -10,15 +10,15 @@
     "Microsoft YaHei", "Noto Sans", "Noto Sans Devanagari", "Noto Sans Bengali", "Noto Sans Arabic",
     "Noto Sans CJK SC", "Noto Sans SC", "Droid Sans Fallback", sans-serif;
   --mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
-  --ink: #f5f6f8;
-  --dim: #9398a1;
-  --dim-2: #6b7079;
-  --bg: #0b0c0e;
-  --card: #141518;
-  --hairline: rgba(255, 255, 255, 0.07);
-  --green: #22c55e;
-  --red: #f4505e;
-  --amber: #f5a524;
+  --ink: #f1f5f9;
+  --dim: #94a3b8;
+  --dim-2: #64748b;
+  --bg: #0b0e12;
+  --card: #12171e;
+  --hairline: rgba(39, 49, 64, 0.85);
+  --green: #10b981;
+  --red: #f87171;
+  --amber: #f59e0b;
 }
 
 * {

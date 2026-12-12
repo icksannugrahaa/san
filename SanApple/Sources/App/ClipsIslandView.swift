@@ -107,8 +107,9 @@ struct ClipsIslandView: View {
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 5)
-            .background(Color.white.opacity(0.06))
-            .clipShape(RoundedRectangle(cornerRadius: 6))
+            .background(SanTokens.surfaceElevated)
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(SanTokens.border, lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .simultaneousGesture(TapGesture().onEnded {
                 NSApp.windows.first(where: { $0 is IslandPanel })?.makeKey()
             })

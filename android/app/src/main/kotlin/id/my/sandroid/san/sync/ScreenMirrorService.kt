@@ -57,9 +57,9 @@ class ScreenMirrorService : Service() {
             @Suppress("DEPRECATION")
             intent?.getParcelableExtra(EXTRA_RESULT_DATA)
         }
-        val maxWidth = (intent?.getIntExtra(EXTRA_MAX_WIDTH, 440) ?: 440).coerceIn(240, 720)
-        val quality = (intent?.getIntExtra(EXTRA_QUALITY, 55) ?: 55).coerceIn(25, 80)
-        val fps = (intent?.getIntExtra(EXTRA_FPS, 10) ?: 10).coerceIn(2, 15)
+        val maxWidth = (intent?.getIntExtra(EXTRA_MAX_WIDTH, 460) ?: 460).coerceIn(240, 640)
+        val quality = (intent?.getIntExtra(EXTRA_QUALITY, 52) ?: 52).coerceIn(25, 80)
+        val fps = (intent?.getIntExtra(EXTRA_FPS, 20) ?: 20).coerceIn(2, 30)
 
         if (resultCode != Activity.RESULT_OK || data == null) {
             stopSelf()
@@ -92,13 +92,18 @@ class ScreenMirrorService : Service() {
         }
         projection = mp
 
-        val dm = resources.displayMetrics
-        val srcW = dm.widthPixels.coerceAtLeast(360)
-        val srcH = dm.heightPixels.coerceAtLeast(640)
+        val wm = getSystemService(Context.WINDOW_SERVICE) as? android.view.WindowManager
+        val (srcW, srcH) = if (wm != null && Build.VERSION.SDK_INT >= 30) {
+            val b = wm.maximumWindowMetrics.bounds
+            b.width().coerceAtLeast(360) to b.height().coerceAtLeast(640)
+        } else {
+            val dm = resources.displayMetrics
+            dm.widthPixels.coerceAtLeast(360) to dm.heightPixels.coerceAtLeast(640)
+        }
         val scale = maxWidth.toFloat() / srcW.toFloat()
         val outW = ((srcW * scale).toInt().coerceIn(240, maxWidth) / 2) * 2
-        val outH = ((srcH * scale).toInt().coerceIn(320, 1280) / 2) * 2
-        val dpi = (dm.densityDpi * scale).toInt().coerceAtLeast(120)
+        val outH = ((srcH * scale).toInt().coerceIn(320, 1440) / 2) * 2
+        val dpi = (resources.displayMetrics.densityDpi * scale).toInt().coerceAtLeast(120)
 
         val thread = HandlerThread("san-screen-mirror").apply { start() }
         val handler = Handler(thread.looper)
@@ -112,10 +117,19 @@ class ScreenMirrorService : Service() {
             }
         }, handler)
 
-        val reader = ImageReader.newInstance(outW, outH, PixelFormat.RGBA_8888, 2)
+        val reader = ImageReader.newInstance(outW, outH, PixelFormat.RGBA_8888, 3)
         imageReader = reader
         val minIntervalMs = (1000L / fps.coerceAtLeast(2))
         val syncHub = (application as? SanApp)?.model?.syncHub
+        val jpegBuf = ByteArrayOutputStream(32 * 1024)
+        var reusableRaw: Bitmap? = null
+        var reusableCropped: Bitmap? = null
+        var reusableCanvas: android.graphics.Canvas? = null
+        val cropRect = android.graphics.Rect(0, 0, outW, outH)
+        // Adaptive single-pass JPEG quality remembered across frames so complex screens
+        // never waste 3-4 re-encode loops per frame.
+        var adaptiveQuality = startQuality.coerceIn(28, 72)
+        val maxB64 = Protocol.MAX_SCREEN_FRAME_BASE64 - 2048
 
         reader.setOnImageAvailableListener({ r ->
             val img = r.acquireLatestImage() ?: return@setOnImageAvailableListener
@@ -130,15 +144,38 @@ class ScreenMirrorService : Service() {
                 val rowStride = plane.rowStride
                 val rowPadding = rowStride - pixelStride * outW
                 val paddedW = outW + rowPadding / pixelStride
-                val rawBmp = Bitmap.createBitmap(paddedW, outH, Bitmap.Config.ARGB_8888)
+                var rawBmp = reusableRaw
+                if (rawBmp == null || rawBmp.width != paddedW || rawBmp.height != outH) {
+                    rawBmp?.recycle()
+                    rawBmp = Bitmap.createBitmap(paddedW, outH, Bitmap.Config.ARGB_8888)
+                    reusableRaw = rawBmp
+                }
                 rawBmp.copyPixelsFromBuffer(buffer)
-                val cropped = if (paddedW == outW) rawBmp else Bitmap.createBitmap(rawBmp, 0, 0, outW, outH)
-                if (cropped !== rawBmp) rawBmp.recycle()
+                val targetBmp: Bitmap = if (paddedW == outW) {
+                    rawBmp
+                } else {
+                    var crop = reusableCropped
+                    if (crop == null || crop.width != outW || crop.height != outH) {
+                        crop?.recycle()
+                        crop = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+                        reusableCropped = crop
+                        reusableCanvas = android.graphics.Canvas(crop)
+                    }
+                    reusableCanvas?.drawBitmap(rawBmp, cropRect, cropRect, null)
+                    crop
+                }
 
-                val b64 = encodeAdaptiveJpeg(cropped, startQuality)
-                cropped.recycle()
+                val (b64, usedQ) = encodeAdaptiveJpeg(targetBmp, adaptiveQuality, maxB64, jpegBuf)
                 if (b64 != null) {
+                    // Track optimal quality smoothly: step up slightly when plenty of headroom remains.
+                    adaptiveQuality = when {
+                        usedQ < adaptiveQuality -> usedQ
+                        b64.length < (maxB64 * 62) / 100 && adaptiveQuality < startQuality -> (adaptiveQuality + 2).coerceAtMost(startQuality)
+                        else -> adaptiveQuality
+                    }
                     syncHub?.sendScreenFrame(frameSeq.incrementAndGet(), outW, outH, b64)
+                } else if (adaptiveQuality > 28) {
+                    adaptiveQuality = (adaptiveQuality - 8).coerceAtLeast(28)
                 }
             } catch (_: Throwable) {
                 // Skip individual frame errors cleanly.
@@ -164,17 +201,24 @@ class ScreenMirrorService : Service() {
         syncHub?.setScreenMirrorState(true, outW, outH, null)
     }
 
-    private fun encodeAdaptiveJpeg(bitmap: Bitmap, initialQuality: Int): String? {
+    private fun encodeAdaptiveJpeg(
+        bitmap: Bitmap,
+        initialQuality: Int,
+        maxBase64Len: Int,
+        out: ByteArrayOutputStream,
+    ): Pair<String?, Int> {
         var q = initialQuality
-        val out = ByteArrayOutputStream()
+        val maxRawBytes = (maxBase64Len * 3) / 4
         while (q >= 22) {
             out.reset()
             bitmap.compress(Bitmap.CompressFormat.JPEG, q, out)
-            val b64 = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
-            if (b64.length <= Protocol.MAX_SCREEN_FRAME_BASE64 - 2048) return b64
-            q -= 12
+            if (out.size() <= maxRawBytes) {
+                val b64 = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+                if (b64.length <= maxBase64Len) return b64 to q
+            }
+            q -= 10
         }
-        return null
+        return null to initialQuality
     }
 
     private fun stopMirror() {

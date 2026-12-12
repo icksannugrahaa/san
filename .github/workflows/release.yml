@@ -1,5 +1,8 @@
 name: Release (build check)
 
+permissions:
+  contents: read
+
 on:
   push:
     tags:

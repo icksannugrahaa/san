@@ -293,6 +293,10 @@ final class BotEngine: ObservableObject {
     // Dancing (Apple Music)
     var isDancing: Bool = false
     var dancingLevel: CGFloat = 0   // 0→1 over 0.3s, 1→0 over 0.5s
+    /// Hub troupe walking stride blend (0 = standing, 1 = full alternating 2-legged walk cycle).
+    var walkStride: CGFloat = 0
+    /// Horizontal walk direction (+1 right, -1 left) used for forward lean during hub strides.
+    var walkDir: CGFloat = 1
 
     // How the Mac feels (SandroidMood.swift): the target is set every frame on the Mac, the
     // levels ease towards it.
@@ -1147,6 +1151,15 @@ final class BotEngine: ObservableObject {
         // the extended canvas above without clipping (BotPlacement compensates with position offset)
         let cy = H / 2 + particleOverhang / 2 + oy * R + R * 0.06
 
+        // Authentic 3-LOD bot-sandroid droid renderer (LOD 1 Full Articulated, LOD 2 Compact Wing/Hub Bust, LOD 3 Micro)
+        if usesArticulatedBody(R: R) {
+            drawArticulatedDroid(context: context, size: size, R: R, cx: cx, cy: cy)
+            if morph <= 0.05 { return }
+        } else if usesDroidRenderer(R: R) {
+            drawCompactOrMicroDroid(context: context, size: size, R: R, cx: cx, cy: cy)
+            if morph <= 0.05 { return }
+        }
+
         var ctx = context
         ctx.translateBy(x: cx, y: cy)
         if tilt != 0 { ctx.rotate(by: .radians(tilt)) }
@@ -1241,9 +1254,11 @@ final class BotEngine: ObservableObject {
     // MARK: - Draw hands behind body (called before draw() so hands appear under Sandroid)
 
     func drawHandsBehind(context: GraphicsContext, size: CGSize) {
+        let R = size.width * 0.3
+        // LOD 1 articulated droid renders its own 2-segment shoulder+elbow arms natively.
+        if usesArticulatedBody(R: R) { return }
         guard hands > 0.01, !isMini else { return }
         let W = size.width, H = size.height
-        let R = W * 0.3
         // Only draw hands when Sandroid is large enough to be meaningful (not compact/peek)
         guard R > 14 else { return }
         let rx = R * 1.14
@@ -1367,20 +1382,31 @@ final class BotEngine: ObservableObject {
     func drawOutfitBehind(context: GraphicsContext, size: CGSize) {
         guard outfit != .none || accessory != .none, !isMini || miniWearsOutfit else { return }
         let W = size.width, H = size.height, R = W * 0.3
-        let cx = W / 2 + ox * R
-        let cy = H / 2 + particleOverhang / 2 + oy * R + R * 0.06
+        var cx = W / 2 + ox * R
+        var cy = H / 2 + particleOverhang / 2 + oy * R + R * 0.06
+        var effR = R
+        var effTilt = tilt
+        if usesDroidRenderer(R: R) {
+            if usesNativeDroidHeadwear(outfit: outfit) && accessory == .none { return }
+            let pose = solveArticulatedPose(now: CACurrentMediaTime())
+            let isHeadwear = !outfit.isFace
+            cx += pose.rx * R * (usesArticulatedBody(R: R) ? 1.0 : 0.45)
+            cy += pose.ry * R * (usesArticulatedBody(R: R) ? 1.0 : 0.45) + articulatedHeadOffsetY(R: R) - (isHeadwear ? R * 0.12 : 0)
+            effR = isHeadwear ? (usesArticulatedBody(R: R) ? R * 0.56 : R * 0.72) : articulatedHeadRadius(R: R)
+            effTilt = tilt + pose.rot + pose.torsoRot + pose.headRot
+        }
         // Rigid roll: accessories see roll=0 (they rotate with the body via context transform)
         let outfitRoll: CGFloat = outfitPresence > 0.05 ? 0 : roll
-        let mH = SandroidH(R: R, yaw: yaw, pitch: pitch, physDx: physDx, physDy: physDy, roll: outfitRoll)
-        if outfit != .none {
+        let mH = SandroidH(R: effR, yaw: yaw, pitch: pitch, physDx: physDx, physDy: physDy, roll: outfitRoll)
+        if outfit != .none && !(usesDroidRenderer(R: R) && usesNativeDroidHeadwear(outfit: outfit)) {
             drawOutfitBehindStatic(context: context, outfit: outfit, H: mH,
-                cx: cx, cy: cy, tilt: tilt, sx: sx, sy: sy,
+                cx: cx, cy: cy, tilt: effTilt, sx: sx, sy: sy,
                 roll: outfitRoll, morph: morph, isMini: isMini && !miniWearsOutfit,
                 presence: outfitPresence, rollTurns: rollTurns)
         }
         if accessory != .none {
             drawOutfitBehindStatic(context: context, outfit: accessory, H: mH,
-                cx: cx, cy: cy, tilt: tilt, sx: sx, sy: sy,
+                cx: cx, cy: cy, tilt: effTilt, sx: sx, sy: sy,
                 roll: outfitRoll, morph: morph, isMini: isMini && !miniWearsOutfit,
                 presence: 1, rollTurns: rollTurns)
         }
@@ -1389,20 +1415,31 @@ final class BotEngine: ObservableObject {
     func drawOutfitFront(context: GraphicsContext, size: CGSize) {
         guard outfit != .none || accessory != .none, !isMini || miniWearsOutfit else { return }
         let W = size.width, H = size.height, R = W * 0.3
-        let cx = W / 2 + ox * R
-        let cy = H / 2 + particleOverhang / 2 + oy * R + R * 0.06
+        var cx = W / 2 + ox * R
+        var cy = H / 2 + particleOverhang / 2 + oy * R + R * 0.06
+        var effR = R
+        var effTilt = tilt
+        if usesDroidRenderer(R: R) {
+            if usesNativeDroidHeadwear(outfit: outfit) && accessory == .none { return }
+            let pose = solveArticulatedPose(now: CACurrentMediaTime())
+            let isHeadwear = !outfit.isFace
+            cx += pose.rx * R * (usesArticulatedBody(R: R) ? 1.0 : 0.45)
+            cy += pose.ry * R * (usesArticulatedBody(R: R) ? 1.0 : 0.45) + articulatedHeadOffsetY(R: R) - (isHeadwear ? R * 0.12 : 0)
+            effR = isHeadwear ? (usesArticulatedBody(R: R) ? R * 0.56 : R * 0.72) : articulatedHeadRadius(R: R)
+            effTilt = tilt + pose.rot + pose.torsoRot + pose.headRot
+        }
         // Rigid roll: accessories see roll=0 (they rotate with the body via context transform)
         let outfitRoll: CGFloat = outfitPresence > 0.05 ? 0 : roll
-        let mH = SandroidH(R: R, yaw: yaw, pitch: pitch, physDx: physDx, physDy: physDy, roll: outfitRoll)
-        if outfit != .none {
+        let mH = SandroidH(R: effR, yaw: yaw, pitch: pitch, physDx: physDx, physDy: physDy, roll: outfitRoll)
+        if outfit != .none && !(usesDroidRenderer(R: R) && usesNativeDroidHeadwear(outfit: outfit)) {
             drawOutfitFrontStatic(context: context, outfit: outfit, H: mH,
-                cx: cx, cy: cy, tilt: tilt, sx: sx, sy: sy,
+                cx: cx, cy: cy, tilt: effTilt, sx: sx, sy: sy,
                 roll: outfitRoll, morph: morph, isMini: isMini && !miniWearsOutfit,
                 presence: outfitPresence, rollTurns: rollTurns)
         }
         if accessory != .none {
             drawOutfitFrontStatic(context: context, outfit: accessory, H: mH,
-                cx: cx, cy: cy, tilt: tilt, sx: sx, sy: sy,
+                cx: cx, cy: cy, tilt: effTilt, sx: sx, sy: sy,
                 roll: outfitRoll, morph: morph, isMini: isMini && !miniWearsOutfit,
                 presence: 1, rollTurns: rollTurns)
         }
@@ -1615,18 +1652,33 @@ final class BotEngine: ObservableObject {
         }
     }
 
-    private func drawDroidSmile(ctx: inout GraphicsContext, path: Path, R: CGFloat, rx: CGFloat, ry: CGFloat, alpha: CGFloat) {
+    func drawDroidSmile(ctx: inout GraphicsContext, path: Path, R: CGFloat, rx: CGFloat, ry: CGFloat, alpha: CGFloat) {
         let shape = eyeOverride ?? cfg.eye
         guard shape == .pill || shape == .happy || shape == .wink || shape == .heart || shape == .star || shape == .wide else { return }
+        let rigidRoll = outfit != .none && outfitPresence > 0.05
+        var eyePitch = SandroidConst.eyeP + pitch + (rigidRoll ? 0 : roll)
+        eyePitch = ((eyePitch + .pi).truncatingRemainder(dividingBy: .pi * 2) + .pi * 2).truncatingRemainder(dividingBy: .pi * 2) - .pi
+        let cp = cos(eyePitch)
+        guard cp > 0.15 else { return }
+
         ctx.clip(to: path)
-        let parallaxX = sin(yaw) * rx * 0.55
-        let parallaxY = -sin(pitch) * ry * 0.25
-        let sy = ry * 0.24 + parallaxY
-        let sw = R * 0.24
+        let mH = SandroidH(R: R, yaw: yaw, pitch: pitch)
+        let yScale = min(1.0, ry / max(1, R * 0.88))
+        let xScale = min(1.0, rx / max(1, R * 1.14))
+        let frames = mEyeFrames(mH)
+        let eyeCx: CGFloat = frames.isEmpty
+            ? sin(yaw) * cp * rx * 0.72
+            : (frames.map(\.x).reduce(0, +) / CGFloat(frames.count)) * xScale
+        let eyeCy: CGFloat = frames.isEmpty
+            ? -sin(eyePitch) * ry
+            : (frames.map(\.y).reduce(0, +) / CGFloat(frames.count)) * yScale
+        // Anchor smile strictly below the live projected eye line so eyes never cross below mouth.
+        let sy = eyeCy + R * 0.21
+        let sw = R * 0.24 * max(0.55, cos(yaw))
         var smile = Path()
-        smile.move(to: CGPoint(x: parallaxX - sw * 0.5, y: sy))
-        smile.addQuadCurve(to: CGPoint(x: parallaxX + sw * 0.5, y: sy),
-                           control: CGPoint(x: parallaxX, y: sy + R * 0.12))
+        smile.move(to: CGPoint(x: eyeCx - sw * 0.5, y: sy))
+        smile.addQuadCurve(to: CGPoint(x: eyeCx + sw * 0.5, y: sy),
+                           control: CGPoint(x: eyeCx, y: sy + R * 0.11))
         ctx.stroke(smile, with: .color(Color(cgColor: SandroidConst.ledGlow).opacity(0.85 * Double(alpha))),
                    style: StrokeStyle(lineWidth: max(1.2, R * 0.065), lineCap: .round))
     }
@@ -1685,7 +1737,7 @@ final class BotEngine: ObservableObject {
         }
     }
 
-    private func drawBlush(ctx: inout GraphicsContext, path: Path, rx: CGFloat, ry: CGFloat, R: CGFloat, blush: CGFloat) {
+    func drawBlush(ctx: inout GraphicsContext, path: Path, rx: CGFloat, ry: CGFloat, R: CGFloat, blush: CGFloat) {
         ctx.clip(to: path)
         let yOffset = sin(yaw) * rx * 0.8
         for sd in [-1.0, 1.0] {
@@ -1697,7 +1749,7 @@ final class BotEngine: ObservableObject {
         }
     }
 
-    private func drawEyes(ctx: inout GraphicsContext, path: Path, R: CGFloat, rx: CGFloat, ry: CGFloat) {
+    func drawEyes(ctx: inout GraphicsContext, path: Path, R: CGFloat, rx: CGFloat, ry: CGFloat) {
         var shape = eyeOverride ?? cfg.eye
         // Dance: happy eyes in calm states
         if isDancing && dancingLevel > 0.15 && !isMini && (state == .idle || state == .finished) {
@@ -1714,6 +1766,8 @@ final class BotEngine: ObservableObject {
         // When an outfit is rigidly rotating, the whole body turns — eyes do NOT add roll
         let rigidRoll = outfit != .none && outfitPresence > 0.05
         let mH = SandroidH(R: R, yaw: yaw, pitch: pitch)
+        let yScale = min(1.0, ry / max(1, R * 0.88))
+        let xScale = min(1.0, rx / max(1, R * 1.14))
         for f in mEyeFrames(mH) {
             // Re-derive pitch with roll for the roll-through effect (illusion, outfit=none only)
             var eyePitch = SandroidConst.eyeP + pitch + (rigidRoll ? 0 : roll)
@@ -1722,11 +1776,12 @@ final class BotEngine: ObservableObject {
             let eyeYaw = f.sd * SandroidConst.eyeSp + yaw
             guard cos(eyeYaw) * cp > 0.04 else { continue }
 
-            let ey = f.y + (morph > 0 ? ry * 0.14 * morph : 0)
+            let ex = f.x * xScale
+            let ey = f.y * yScale + (morph > 0 ? ry * 0.14 * morph : 0)
             let fx = lerp(f.fx, 1, morph * 0.7)
             let fy = lerp(f.fy, 1, morph * 0.7)
 
-            let eyeMult: CGFloat = (isMini || agentLook) ? 1.9 : 1.0
+            let eyeMult: CGFloat = isMini ? 1.9 : 1.0
             // Stressed (SandroidMood.swift): a little smaller, like pupils tightening with fear,
             // and trembling.
             let fear = isMini ? 0 : min(1, moodBusy * 1.3)
@@ -1734,7 +1789,7 @@ final class BotEngine: ObservableObject {
             let eh = R * SandroidConst.eyeH * es * eyeMult * (1 - 0.1 * fear)
 
             var eyeCtx = ctx
-            eyeCtx.translateBy(x: f.x + stressTremble.x * R, y: ey + stressTremble.y * R)
+            eyeCtx.translateBy(x: ex + stressTremble.x * R, y: ey + stressTremble.y * R)
             eyeCtx.scaleBy(x: fx, y: fy)
             drawEyeShape(ctx: &eyeCtx, shape: shape, w: ew, h: eh, open: open, sd: f.sd, R: R)
         }
@@ -2046,7 +2101,7 @@ private func cgColorToTuple(_ c: CGColor) -> (CGFloat, CGFloat, CGFloat) {
     return (comps[0], comps[1], comps[2])
 }
 
-private func mix3(_ a: (CGFloat,CGFloat,CGFloat), _ b: (CGFloat,CGFloat,CGFloat), _ t: CGFloat) -> (CGFloat,CGFloat,CGFloat) {
+func mix3(_ a: (CGFloat,CGFloat,CGFloat), _ b: (CGFloat,CGFloat,CGFloat), _ t: CGFloat) -> (CGFloat,CGFloat,CGFloat) {
     (lerp(a.0,b.0,t), lerp(a.1,b.1,t), lerp(a.2,b.2,t))
 }
 
@@ -2054,7 +2109,7 @@ private func mixColor(_ a: (CGFloat,CGFloat,CGFloat), _ b: (CGFloat,CGFloat,CGFl
     mix3(a, b, t)
 }
 
-private func colorFromTuple(_ t: (CGFloat,CGFloat,CGFloat)) -> Color {
+func colorFromTuple(_ t: (CGFloat,CGFloat,CGFloat)) -> Color {
     Color(red: Double(t.0), green: Double(t.1), blue: Double(t.2))
 }
 

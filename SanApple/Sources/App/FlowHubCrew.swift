@@ -91,7 +91,7 @@ struct HubCrewPage: View {
                         .onPreferenceChange(HubCrewPlatforms.self) { platforms = $0 }
                         // where the SanBots live: over everything, letting the clicks through
                         .overlay {
-                            TimelineView(.animation(minimumInterval: SandroidFrameClock.interval(fps: 60), paused: !visible)) { timeline in
+                            TimelineView(.animation(minimumInterval: SandroidFrameClock.interval(fps: 30), paused: !visible)) { timeline in
                                 Canvas { context, size in
                                     _ = timeline.date
                                     party.step(size: size, platforms: platforms)
@@ -480,7 +480,7 @@ final class HubCrewParty {
             }
         }
         for j in jumpers {
-            SandroidFrameClock.advance(j.engine)
+            SandroidFrameClock.advance(j.engine, fps: 30)
             if let key = j.on {
                 let ground: CGRect
                 if key == "floor" {

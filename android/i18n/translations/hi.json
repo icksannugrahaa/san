@@ -1,6 +1,6 @@
 {
   "strings": {
-    "app_name": "Android के लिए SAN",
+    "app_name": "SAN",
     "about_credit": "Android के लिए SAN, Rhytam Biswas द्वारा। Icksan Nugraha के SAN का हिस्सा।",
     "about_repo": "github.com/icksannugrahaa/san",
     "licences_title": "लाइसेंस",
@@ -395,7 +395,7 @@
     "lost_unreachable": "फ़ोन कंप्यूटर तक नहीं पहुँच पा रहा। हो सकता है वहाँ SAN बंद हो, उसका फ़ोन लिंक बंद हो, या वह किसी दूसरे नेटवर्क पर हो।",
     "lost_head": "कनेक्शन %1$s पहले टूटा, फिर से जुड़ रहा है",
     "lost_tries": "(%1$d कोशिशें)",
-    "battery_step_samsung_1": "सेटिंग > ऐप्स > Android के लिए SAN > बैटरी खोलें और \"बिना पाबंदी\" चुनें।",
+    "battery_step_samsung_1": "सेटिंग > ऐप्स > SAN > बैटरी खोलें और \"बिना पाबंदी\" चुनें।",
     "battery_step_samsung_2": "फिर सेटिंग > बैटरी > बैकग्राउंड उपयोग सीमाएँ: देखें कि SAN \"स्लीपिंग ऐप्स\" या \"डीप स्लीपिंग ऐप्स\" में न हो (उसे \"कभी न सोने वाले ऐप्स\" में जोड़ें)।",
     "battery_step_generic": "ऐप की बैटरी सेटिंग खोलें और \"बिना पाबंदी\" (या \"ऑप्टिमाइज़ न करें\") चुनें।",
     "tool_action_other": "कुछ करना",
