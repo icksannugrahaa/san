@@ -188,14 +188,19 @@ export function looksLikeReport(text: string): boolean {
 
 /** Everything but the notes for the user ("## Notes pour moi" / "## Notes for me" to the next section): what may be posted. */
 export function withoutNotes(text: string): string {
-  return text
+  const cleaned = text
     // the notes run to the next title, the "Closes #…" line, the footer, or the end
     .replace(/^#{1,3}\s*Notes (pour moi|for me)\s*$[\s\S]*?(?=^#{1,3}\s|^Closes #\d|^---\s*\nPrepared by|(?![\s\S]))/gim, "")
     // a rule left with nothing after it before "Closes", or at the end
     .replace(/\n\s*---\s*\n\s*(?=Closes #\d)/g, "\n\n")
-    .replace(/(\n\s*---\s*)+$/, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+  const lines = cleaned.split("\n");
+  while (lines.at(-1)?.trim() === "---") {
+    lines.pop();
+    while (lines.at(-1)?.trim() === "") lines.pop();
+  }
+  return lines.join("\n").trim();
 }
 
 

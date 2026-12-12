@@ -194,5 +194,5 @@ export function snapshotProject(dir: string): ProjectSnapshot {
   if (top.length) add("dossier", top.join(", "), false);
 
   const text = parts.join("\n\n");
-  return { dir, text, sources, hash: crypto.createHash("sha1").update(text).digest("hex").slice(0, 16) };
+  return { dir, text, sources, hash: crypto.createHash("sha256").update(text).digest("hex").slice(0, 16) };
 }

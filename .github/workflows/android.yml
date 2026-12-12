@@ -1,4 +1,6 @@
 name: android
+permissions:
+  contents: read
 on:
   pull_request:
     paths: ['android/**', 'docs/ANDROID_LINK.md', '.github/workflows/android.yml']

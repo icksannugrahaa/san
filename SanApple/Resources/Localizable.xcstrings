@@ -1,6 +1,2026 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "!@#$": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "!@#$"
+          }
+        }
+      }
+    },
+    "#60A5FA": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "#60A5FA"
+          }
+        }
+      }
+    },
+    "0–9": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "0–9"
+          }
+        }
+      }
+    },
+    "2FA / TOTP": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "雙重驗證／TOTP"
+          }
+        }
+      }
+    },
+    "@": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "@"
+          }
+        }
+      }
+    },
+    "Automatically record copied text (passwords excluded)": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動記錄複製的文字（不包含密碼）"
+          }
+        }
+      }
+    },
+    "A–Z": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A–Z"
+          }
+        }
+      }
+    },
+    "Base URL (https://gateway.example.com)": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "基礎網址（https://gateway.example.com）"
+          }
+        }
+      }
+    },
+    "Base32 Secret or otpauth://totp/… URI": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Base32 密鑰或 otpauth://totp/… URI"
+          }
+        }
+      }
+    },
+    "CONVERT": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轉換"
+          }
+        }
+      }
+    },
+    "Choose Selected Apps in SAN Android → Sync Hub → Notifications to mirror them here.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 SAN Android → 同步中心 → 通知中選擇「選取的 App」，即可在此鏡像通知。"
+          }
+        }
+      }
+    },
+    "Click to copy current Unix timestamp (seconds)": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "點選以複製目前的 Unix 時間戳記（秒）"
+          }
+        }
+      }
+    },
+    "Click to copy password (hidden from Copies history)": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "點選以複製密碼（不顯示於複製記錄）"
+          }
+        }
+      }
+    },
+    "Click to open resizable interactive phone window": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "點選以開啟可調整大小的互動式手機視窗"
+          }
+        }
+      }
+    },
+    "Compatible with vwh/temp-mail Cloudflare Worker (/domains, /emails/{addr}, /inbox/{id}). API Key stays in macOS Keychain.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "相容 vwh/temp-mail Cloudflare Worker（/domains、/emails/{addr}、/inbox/{id}）。API 金鑰保存在 macOS 鑰匙圈中。"
+          }
+        }
+      }
+    },
+    "Connection": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "連線"
+          }
+        }
+      }
+    },
+    "Cross-device Copies (Clipboard sync)": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跨裝置複製（剪貼簿同步）"
+          }
+        }
+      }
+    },
+    "Cross-device File Sharing (Files & Shelf)": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跨裝置檔案分享（檔案與暫存架）"
+          }
+        }
+      }
+    },
+    "DAYS BETWEEN TIMESTAMPS": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "時間戳記之間的天數"
+          }
+        }
+      }
+    },
+    "Drop files here, paste images (⌘V), or click Add Files": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "將檔案拖放至此、貼上圖片（⌘V），或點選「加入檔案」"
+          }
+        }
+      }
+    },
+    "Enter a Unix timestamp (10 or 13 digits) or date string, or click Now.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "輸入 Unix 時間戳記（10 或 13 位數）或日期字串，或點選「現在」。"
+          }
+        }
+      }
+    },
+    "Enter or paste 2FA / TOTP secret or otpauth://…": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "輸入或貼上雙重驗證／TOTP 密鑰或 otpauth://…"
+          }
+        }
+      }
+    },
+    "Every Claude call of SAN (chat, voice, Flow, Notetaker) goes to this endpoint with this model. Leave the model empty to send Claude's own model names.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SAN 的所有 Claude 呼叫（聊天、語音、Flow、筆記）都會使用此端點和模型。若要傳送 Claude 原有的模型名稱，請將模型欄位留空。"
+          }
+        }
+      }
+    },
+    "Experimental: reads macOS NotificationCenter banners via Accessibility and forwards them to Android": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "實驗功能：透過輔助使用讀取 macOS 通知中心橫幅，並轉送到 Android"
+          }
+        }
+      }
+    },
+    "Files stay in your shelf so you can drag them to any app — or upload to Ask AI / Email anytime.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "檔案會保留在暫存架上，讓你拖曳到任何 App，或隨時上傳至「詢問 AI」／電子郵件。"
+          }
+        }
+      }
+    },
+    "Fill both From and To (Unix timestamp, date, or click Now) to calculate exact days between them.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "填寫起始與結束時間（Unix 時間戳記、日期，或點選「現在」），即可計算兩者之間的確切天數。"
+          }
+        }
+      }
+    },
+    "Finder": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finder"
+          }
+        }
+      }
+    },
+    "Generate 2FA code from input (or clipboard if empty)": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從輸入內容產生雙重驗證碼（若為空則使用剪貼簿）"
+          }
+        }
+      }
+    },
+    "Generated temp addresses appear here so you can re-open them anytime.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "產生的臨時地址會顯示於此，方便你隨時重新開啟。"
+          }
+        }
+      }
+    },
+    "Grant FDA…": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "授予完整磁碟存取權…"
+          }
+        }
+      }
+    },
+    "HEX": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "十六進位"
+          }
+        }
+      }
+    },
+    "Hide developer build artifacts for projects modified in the last 14 days": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隱藏過去 14 天內修改過的專案之開發建置產物"
+          }
+        }
+      }
+    },
+    "Hold temporarily, drag to any app, or upload to AI / Email": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暫時保留、拖曳到任何 App，或上傳至 AI／電子郵件"
+          }
+        }
+      }
+    },
+    "Mac → Phone": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac → 手機"
+          }
+        }
+      }
+    },
+    "Main Menu — open features & pin to header": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主選單 — 開啟功能並釘選至標頭"
+          }
+        }
+      }
+    },
+    "Model (e.g. claude-sonnet-4-6, or the gateway's own name)": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型（例如 claude-sonnet-4-6，或閘道自己的名稱）"
+          }
+        }
+      }
+    },
+    "No 0O1lI": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "排除 0O1lI"
+          }
+        }
+      }
+    },
+    "No local files ≥ 50 MB found in the current snapshot.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目前的快照中沒有找到大於或等於 50 MB 的本機檔案。"
+          }
+        }
+      }
+    },
+    "Notification mirroring is off or your Android SAN version does not advertise the notifications capability yet.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通知鏡像已關閉，或你的 Android SAN 版本尚未提供通知功能。"
+          }
+        }
+      }
+    },
+    "OTP codes & verification links are extracted automatically.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系統會自動擷取一次性驗證碼與驗證連結。"
+          }
+        }
+      }
+    },
+    "Open System Settings → Privacy & Security → Full Disk Access to scan protected folders": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟「系統設定」→「隱私權與安全性」→「完整磁碟存取權」，以掃描受保護的資料夾"
+          }
+        }
+      }
+    },
+    "OpenRouter, Groq, Together, Mistral, vLLM, LiteLLM… Enter the base URL (usually ending in /v1). The key is optional and stored in the Keychain.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenRouter、Groq、Together、Mistral、vLLM、LiteLLM… 請輸入基礎網址（通常以 /v1 結尾）。金鑰為選填，並儲存在鑰匙圈中。"
+          }
+        }
+      }
+    },
+    "PHONE SCREEN MONITOR": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手機畫面監看"
+          }
+        }
+      }
+    },
+    "Paste copied image, screenshot, or Finder file into Shelf": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "將複製的圖片、截圖或 Finder 檔案貼到暫存架"
+          }
+        }
+      }
+    },
+    "Paste or type JSON here, then click Prettify or Minify…": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在此貼上或輸入 JSON，然後點選「美化格式」或「壓縮」…"
+          }
+        }
+      }
+    },
+    "Public RichMail service (no API key needed). First request may take ~30s on Render free tier cold start.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "公開的 RichMail 服務（不需要 API 金鑰）。Render 免費方案冷啟動時，首次請求可能需要約 30 秒。"
+          }
+        }
+      }
+    },
+    "Require Touch ID or macOS password to view Vault": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "檢視保管庫時要求 Touch ID 或 macOS 密碼"
+          }
+        }
+      }
+    },
+    "Restore default minimal header pins": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "還原預設的精簡標頭釘選項目"
+          }
+        }
+      }
+    },
+    "Run Scan or Scan Mac to inspect files ≥ 50 MB across the scanned snapshot with zero extra disk I/O.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "執行「掃描」或「掃描 Mac」，即可在不增加磁碟 I/O 的情況下檢視快照中大於或等於 50 MB 的檔案。"
+          }
+        }
+      }
+    },
+    "SAN Workspace": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SAN 工作空間"
+          }
+        }
+      }
+    },
+    "Save whatever text is currently on your clipboard permanently": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "永久儲存剪貼簿中目前的文字"
+          }
+        }
+      }
+    },
+    "Scan accessible items on the Mac data volume": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "掃描 Mac 資料卷宗上可存取的項目"
+          }
+        }
+      }
+    },
+    "Scan dev artifacts, Xcode/mobile SDKs, package caches, AI & user caches": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "掃描開發產物、Xcode／行動 SDK、套件快取、AI 與使用者快取"
+          }
+        }
+      }
+    },
+    "Scan the currently displayed folder and its descendants": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "掃描目前顯示的資料夾及其所有子項目"
+          }
+        }
+      }
+    },
+    "Select an item for Finder, Ask AI or Delete. Delete moves to Trash; no permanent deletion.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選取項目以在 Finder 中顯示、詢問 AI 或刪除。刪除會移至垃圾桶，不會永久刪除。"
+          }
+        }
+      }
+    },
+    "Settings": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定"
+          }
+        }
+      }
+    },
+    "Snapshot — Scan to refresh. Hard links counted once; dataless cloud files count as 0. APFS clones and purgeable space prevent predicting freed bytes.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "快照 — 掃描以重新整理。硬連結只計算一次；無本機資料的雲端檔案計為 0。由於 APFS 複本和可清除空間的影響，無法預測釋放的位元組數。"
+          }
+        }
+      }
+    },
+    "Type text to send to phone (or just type anywhere)…": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "輸入要傳送到手機的文字（或直接在任意位置輸入）…"
+          }
+        }
+      }
+    },
+    "Unix timestamp (s/ms) or YYYY-MM-DD HH:mm:ss": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unix 時間戳記（秒／毫秒）或 YYYY-MM-DD HH:mm:ss"
+          }
+        }
+      }
+    },
+    "Upload to SAN Chat & ask a question about this file": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上傳至 SAN 聊天並詢問有關此檔案的問題"
+          }
+        }
+      }
+    },
+    "Used by the notch chat. Set up each provider below; the model is chosen in its own box or above the chat box.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "供瀏海聊天使用。請在下方設定各個供應商；模型可在各自的欄位或聊天框上方選擇。"
+          }
+        }
+      }
+    },
+    "a–z": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a–z"
+          }
+        }
+      }
+    },
+    "chevron.left": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "chevron.left"
+          }
+        }
+      }
+    },
+    "circle": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "circle"
+          }
+        }
+      }
+    },
+    "custom_name": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "custom_name"
+          }
+        }
+      }
+    },
+    "https://api.example.com/v1": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "https://api.example.com/v1"
+          }
+        }
+      }
+    },
+    "https://your-worker.workers.dev": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "https://your-worker.workers.dev"
+          }
+        }
+      }
+    },
+    "square.on.square": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "square.on.square"
+          }
+        }
+      }
+    },
+    "·": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "·"
+          }
+        }
+      }
+    },
+    "API Key": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API 金鑰"
+          }
+        }
+      }
+    },
+    "API key (optional)": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API 金鑰（可選）"
+          }
+        }
+      }
+    },
+    "Account / Email (optional)": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "帳號／電子郵件（可選）"
+          }
+        }
+      }
+    },
+    "Active Pills": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "啟用的標籤"
+          }
+        }
+      }
+    },
+    "Add Files": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加入檔案"
+          }
+        }
+      }
+    },
+    "Android Phone": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Android 手機"
+          }
+        }
+      }
+    },
+    "Any OpenAI-compatible API": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任何相容 OpenAI 的 API"
+          }
+        }
+      }
+    },
+    "Ask AI": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "詢問 AI"
+          }
+        }
+      }
+    },
+    "Auth token": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "驗證權杖"
+          }
+        }
+      }
+    },
+    "Auto": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動"
+          }
+        }
+      }
+    },
+    "Auto-check inbox every 8 seconds while open": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟時每 8 秒自動檢查收件匣"
+          }
+        }
+      }
+    },
+    "Back to parent folder": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "返回上層資料夾"
+          }
+        }
+      }
+    },
+    "Back to parent folder in scan results": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在掃描結果中返回上層資料夾"
+          }
+        }
+      }
+    },
+    "Base URL": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "基礎網址"
+          }
+        }
+      }
+    },
+    "Change Sandroid outfit": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更換 Sandroid 服裝"
+          }
+        }
+      }
+    },
+    "Checking inbox…": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在檢查收件匣…"
+          }
+        }
+      }
+    },
+    "Choose a folder to scan": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選擇要掃描的資料夾"
+          }
+        }
+      }
+    },
+    "Choose files to add to Shelf": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選擇要加入暫存架的檔案"
+          }
+        }
+      }
+    },
+    "Clean Storage": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清理儲存空間"
+          }
+        }
+      }
+    },
+    "Clear all shelved files": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除暫存架上的所有檔案"
+          }
+        }
+      }
+    },
+    "Clear input": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除輸入"
+          }
+        }
+      }
+    },
+    "Click any format to copy": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "點選任一格式以複製"
+          }
+        }
+      }
+    },
+    "Click to copy": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "點選以複製"
+          }
+        }
+      }
+    },
+    "Click to copy 2FA code": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "點選以複製雙重驗證碼"
+          }
+        }
+      }
+    },
+    "Click to copy duration": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "點選以複製時間長度"
+          }
+        }
+      }
+    },
+    "Click to copy email address": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "點選以複製電子郵件地址"
+          }
+        }
+      }
+    },
+    "Clipboard has no image or file": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剪貼簿中沒有圖片或檔案"
+          }
+        }
+      }
+    },
+    "Clips": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剪貼項目"
+          }
+        }
+      }
+    },
+    "Cloud": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "雲端"
+          }
+        }
+      }
+    },
+    "Concealed clipboard copy": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隱藏剪貼簿複製內容"
+          }
+        }
+      }
+    },
+    "Confirm": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確認"
+          }
+        }
+      }
+    },
+    "Confirm Save": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確認儲存"
+          }
+        }
+      }
+    },
+    "Copied": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已複製"
+          }
+        }
+      }
+    },
+    "Copies": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "複製項目"
+          }
+        }
+      }
+    },
+    "Copy 6-digit OTP code": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "複製六位數一次性驗證碼"
+          }
+        }
+      }
+    },
+    "Copy file / image to clipboard": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "將檔案／圖片複製到剪貼簿"
+          }
+        }
+      }
+    },
+    "Copy file path": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "複製檔案路徑"
+          }
+        }
+      }
+    },
+    "Copy password (concealed from Copies)": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "複製密碼（不顯示於複製記錄）"
+          }
+        }
+      }
+    },
+    "Copy to clipboard": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "複製到剪貼簿"
+          }
+        }
+      }
+    },
+    "Copy username": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "複製使用者名稱"
+          }
+        }
+      }
+    },
+    "Create": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "建立"
+          }
+        }
+      }
+    },
+    "Custom endpoint": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自訂端點"
+          }
+        }
+      }
+    },
+    "Defaults": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "預設值"
+          }
+        }
+      }
+    },
+    "Delete…": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刪除…"
+          }
+        }
+      }
+    },
+    "Dev Tools": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開發者工具"
+          }
+        }
+      }
+    },
+    "Devices Settings": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "裝置設定"
+          }
+        }
+      }
+    },
+    "Dismiss on Mac and Android": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Mac 和 Android 上關閉"
+          }
+        }
+      }
+    },
+    "Drop files into File Shelf": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "將檔案拖放到檔案暫存架"
+          }
+        }
+      }
+    },
+    "Enable Android Link": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "啟用 Android 連結"
+          }
+        }
+      }
+    },
+    "Files & Shelf": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "檔案與暫存架"
+          }
+        }
+      }
+    },
+    "Filter apps (e.g. Slack, Mail)": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "篩選 App（例如 Slack、郵件）"
+          }
+        }
+      }
+    },
+    "Filter copied text or app…": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "篩選複製文字或 App…"
+          }
+        }
+      }
+    },
+    "Find in Finder": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Finder 中尋找"
+          }
+        }
+      }
+    },
+    "Folder…": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "資料夾…"
+          }
+        }
+      }
+    },
+    "Force Quit": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "強制結束"
+          }
+        }
+      }
+    },
+    "Gen": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "產生"
+          }
+        }
+      }
+    },
+    "Generate": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "產生"
+          }
+        }
+      }
+    },
+    "Generate Random Email": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "產生隨機電子郵件地址"
+          }
+        }
+      }
+    },
+    "Generate a new random email address": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "產生新的隨機電子郵件地址"
+          }
+        }
+      }
+    },
+    "Generate new password": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "產生新密碼"
+          }
+        }
+      }
+    },
+    "Generate strong password": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "產生高強度密碼"
+          }
+        }
+      }
+    },
+    "Hide Active": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隱藏使用中項目"
+          }
+        }
+      }
+    },
+    "Home": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "首頁"
+          }
+        }
+      }
+    },
+    "Inbox is empty": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收件匣為空"
+          }
+        }
+      }
+    },
+    "Interactive Window": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "互動式視窗"
+          }
+        }
+      }
+    },
+    "Invalid Base32 / URI": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無效的 Base32／URI"
+          }
+        }
+      }
+    },
+    "Issuer (e.g. GitHub)": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "發行者（例如 GitHub）"
+          }
+        }
+      }
+    },
+    "Keep permanently on disk": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "永久保存在磁碟上"
+          }
+        }
+      }
+    },
+    "Launch Claude Code session": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "啟動 Claude Code 工作階段"
+          }
+        }
+      }
+    },
+    "Launch Session": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "啟動工作階段"
+          }
+        }
+      }
+    },
+    "Length": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "長度"
+          }
+        }
+      }
+    },
+    "Loading message body…": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在載入郵件內容…"
+          }
+        }
+      }
+    },
+    "Lock": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "鎖定"
+          }
+        }
+      }
+    },
+    "Lock Vault now": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立即鎖定保管庫"
+          }
+        }
+      }
+    },
+    "Main AI": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主要 AI"
+          }
+        }
+      }
+    },
+    "Main Menu": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主選單"
+          }
+        }
+      }
+    },
+    "Minify": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "壓縮"
+          }
+        }
+      }
+    },
+    "Mode": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模式"
+          }
+        }
+      }
+    },
+    "Model": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型"
+          }
+        }
+      }
+    },
+    "Name (optional, e.g. GitHub)": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名稱（可選，例如 GitHub）"
+          }
+        }
+      }
+    },
+    "New": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新增"
+          }
+        }
+      }
+    },
+    "No phone notifications yet": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目前沒有手機通知"
+          }
+        }
+      }
+    },
+    "No saved mailboxes yet": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚無已儲存的信箱"
+          }
+        }
+      }
+    },
+    "Notification Mirroring": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通知鏡像"
+          }
+        }
+      }
+    },
+    "Now": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在"
+          }
+        }
+      }
+    },
+    "Open Link": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟連結"
+          }
+        }
+      }
+    },
+    "Open System Monitor": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟系統監視器"
+          }
+        }
+      }
+    },
+    "OpenAI-compatible endpoint": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "相容 OpenAI 的端點"
+          }
+        }
+      }
+    },
+    "Password Vault is Locked": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密碼保管庫已鎖定"
+          }
+        }
+      }
+    },
+    "Passwords": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密碼"
+          }
+        }
+      }
+    },
+    "Paste": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "貼上"
+          }
+        }
+      }
+    },
+    "Paste (⌘V)": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "貼上（⌘V）"
+          }
+        }
+      }
+    },
+    "Paste secret from clipboard": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從剪貼簿貼上密鑰"
+          }
+        }
+      }
+    },
+    "Phone": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手機"
+          }
+        }
+      }
+    },
+    "Phone Screen Monitor & Remote Control": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手機畫面監看與遠端控制"
+          }
+        }
+      }
+    },
+    "Pick Color from Screen": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從螢幕選取顏色"
+          }
+        }
+      }
+    },
+    "Pin All": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部釘選"
+          }
+        }
+      }
+    },
+    "Pin all available features to the header": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "將所有可用功能釘選至標頭"
+          }
+        }
+      }
+    },
+    "Prettify": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "美化格式"
+          }
+        }
+      }
+    },
+    "Preview": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "預覽"
+          }
+        }
+      }
+    },
+    "Provider": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "供應商"
+          }
+        }
+      }
+    },
+    "RECENT COLORS": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近使用的顏色"
+          }
+        }
+      }
+    },
+    "Recent Save": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近儲存"
+          }
+        }
+      }
+    },
+    "Refresh inbox now": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立即重新整理收件匣"
+          }
+        }
+      }
+    },
+    "Remove": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除"
+          }
+        }
+      }
+    },
+    "Remove from Keychain": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從鑰匙圈移除"
+          }
+        }
+      }
+    },
+    "Remove from Shelf": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從暫存架移除"
+          }
+        }
+      }
+    },
+    "Reply on phone": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在手機上回覆"
+          }
+        }
+      }
+    },
+    "Request Screen Share": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要求分享畫面"
+          }
+        }
+      }
+    },
+    "Reveal in Finder": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Finder 中顯示"
+          }
+        }
+      }
+    },
+    "Save & Load Domains": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "儲存並載入網域"
+          }
+        }
+      }
+    },
+    "Save generated password to Vault": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "將產生的密碼儲存至保管庫"
+          }
+        }
+      }
+    },
+    "Save to Keychain (name can be left empty)": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "儲存至鑰匙圈（名稱可留空）"
+          }
+        }
+      }
+    },
+    "Save to Keychain vault": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "儲存至鑰匙圈保管庫"
+          }
+        }
+      }
+    },
+    "Save to Vault": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "儲存至保管庫"
+          }
+        }
+      }
+    },
+    "Save to macOS Keychain vault": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "儲存至 macOS 鑰匙圈保管庫"
+          }
+        }
+      }
+    },
+    "Saved securely in macOS Keychain": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已安全儲存於 macOS 鑰匙圈"
+          }
+        }
+      }
+    },
+    "Scan": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "掃描"
+          }
+        }
+      }
+    },
+    "Scan Mac": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "掃描 Mac"
+          }
+        }
+      }
+    },
+    "Scan Sweeps": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "掃描清理項目"
+          }
+        }
+      }
+    },
+    "Search 2FA accounts…": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜尋雙重驗證帳號…"
+          }
+        }
+      }
+    },
+    "Search site, username, URL…": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜尋網站、使用者名稱、網址…"
+          }
+        }
+      }
+    },
+    "Shelf": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暫存架"
+          }
+        }
+      }
+    },
+    "Sort": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "排序"
+          }
+        }
+      }
+    },
+    "Swap From / To": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "交換起始／結束"
+          }
+        }
+      }
+    },
+    "Temp Mail": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "臨時郵件"
+          }
+        }
+      }
+    },
+    "Unlock with Touch ID / Password": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用 Touch ID／密碼解鎖"
+          }
+        }
+      }
+    },
+    "Unrecognized timestamp or date format.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法辨識時間戳記或日期格式。"
+          }
+        }
+      }
+    },
+    "Verify": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "驗證"
+          }
+        }
+      }
+    },
+    "Watch": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "監看"
+          }
+        }
+      }
+    },
+    "Worker URL": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Worker 網址"
+          }
+        }
+      }
+    },
+    "macOS Banners (Beta)": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS 橫幅通知（測試版）"
+          }
+        }
+      }
+    },
+    "· Drag out": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· 拖出"
+          }
+        }
+      }
+    },
     "  %@": {
       "localizations": {
         "ja": {

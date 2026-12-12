@@ -339,7 +339,7 @@ export function drawArticulatedDroid(
     outfit: string;
     state: string;
     ledColor: string;
-    bodyColor: [number, number, number] | null;
+    bodyColor: readonly [number, number, number] | null;
     agentLook?: boolean;
     pose: SandroidRigPose;
     drawFace: (visor: Path2D, headR: number, headRx: number, headRy: number) => void;
@@ -585,11 +585,11 @@ export function drawArticulatedDroid(
   ctx.restore(); // root
 }
 
-function rgbCss(c: [number, number, number]): string {
+function rgbCss(c: readonly [number, number, number]): string {
   return `rgb(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)})`;
 }
 
-function mixRgb(a: [number, number, number], b: [number, number, number], t: number): [number, number, number] {
+function mixRgb(a: readonly [number, number, number], b: readonly [number, number, number], t: number): [number, number, number] {
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 }
 
@@ -613,7 +613,7 @@ export function drawCompactOrMicroDroid(
     isMini: boolean;
     outfit: string;
     ledColor: string;
-    bodyColor: [number, number, number] | null;
+    bodyColor: readonly [number, number, number] | null;
     agentLook?: boolean;
     pose: SandroidRigPose;
     drawFace: (visor: Path2D, headR: number, headRx: number, headRy: number, withSmile: boolean) => void;

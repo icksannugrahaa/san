@@ -282,6 +282,8 @@ describe("repo SanBots", () => {
     expect(withoutNotes(pr)).toBe("Outputs 0.7.0.\n\n---\n\n## What I did\nRead it from package.json.\n\nCloses #1185\n\n---\nPrepared by the Night Shift Sandroid in SAN, reviewed before opening.");
     expect(withoutNotes("## Summary\nOk.\n## Notes for me\nfine\n## Problems\nNone.")).toBe("## Summary\nOk.\n## Problems\nNone.");
     expect(withoutNotes("## Summary\nNothing to say.")).toBe("## Summary\nNothing to say.");
+    expect(withoutNotes("## Summary\nDone.\n\n---\n\n---\n")).toBe("## Summary\nDone.");
+    expect(withoutNotes(`## Summary\n${"\n\n---".repeat(5000)}\nEnd`)).toContain("End");
     // a proposal made before this is cleaned at the click
     const { sh, calls } = fakeSh({ "gh pr create": "https://github.com/me/app/pull/8\n" });
     applyProposal(repo, { type: "pr", branch: "sandroid/night-shift/x", base: "main", title: "brain: version", body: pr }, sh);

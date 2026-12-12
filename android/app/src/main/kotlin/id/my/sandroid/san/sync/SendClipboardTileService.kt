@@ -1,5 +1,6 @@
 package id.my.sandroid.san.sync
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Build
@@ -20,6 +21,7 @@ class SendClipboardTileService : TileService() {
         }
     }
 
+    @SuppressLint("StartActivityAndCollapseDeprecated") // The deprecated overload is only used before Android 14.
     override fun onClick() {
         super.onClick()
         val intent = Intent(this, QuickClipboardPushActivity::class.java)
