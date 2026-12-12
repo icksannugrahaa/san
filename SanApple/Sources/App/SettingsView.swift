@@ -1170,7 +1170,9 @@ struct SettingsView: View {
             let models = await ClaudeService.fetchModels(connection: connection)
             guard !models.isEmpty else { return }
             await MainActor.run {
+                #if !APPSTORE
                 if usesCustomEndpoint { endpointModels = models; return }
+                #endif
                 fetchedModels = models
                 let m = state.claudeModel
                 if models.contains(where: { $0.id == m }) {
@@ -1192,6 +1194,7 @@ struct SettingsView: View {
         #endif
     }
 
+    #if !APPSTORE
     /// A custom endpoint speaking the Anthropic API (the kind Claude Code reaches with
     /// ANTHROPIC_BASE_URL + ANTHROPIC_AUTH_TOKEN). The token goes to the Keychain.
     @ViewBuilder private var customEndpointFields: some View {
@@ -1251,6 +1254,8 @@ struct SettingsView: View {
             }
         }
     }
+
+    #endif
 
     // MARK: - Chat section
 
