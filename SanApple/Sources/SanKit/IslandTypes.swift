@@ -22,6 +22,15 @@ enum IslandView: String, CaseIterable {
     case whatsNew     // SAN just updated itself: what the version brings, then your SAN so far (GitHub build)
     case launch       // a new Claude Code session: a prompt, a project, and the terminal opens (GitHub build)
     case sandroid        // a Sandroid finished its scheduled run: who, the first line, Read (GitHub build)
+
+    var supportsEnlargedSize: Bool {
+        switch self {
+        case .approval, .question, .error, .finished, .alert, .update, .sandroid:
+            return false
+        default:
+            return true
+        }
+    }
 }
 
 // MARK: - Bot State

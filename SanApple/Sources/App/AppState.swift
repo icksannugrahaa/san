@@ -10,8 +10,19 @@ final class AppState: ObservableObject {
     // Island state
     @Published var mode: IslandMode = .hidden
     @Published var view: IslandView = .overview
-    @Published var islandEnlarged = false {
+    @Published private var prefersEnlargedIsland = false {
         didSet { NotificationCenter.default.post(name: .islandResize, object: nil) }
+    }
+
+    var islandEnlarged: Bool { isEnlarged(for: view) }
+
+    func isEnlarged(for view: IslandView) -> Bool {
+        view.supportsEnlargedSize && prefersEnlargedIsland
+    }
+
+    func toggleIslandSize() {
+        guard view.supportsEnlargedSize else { return }
+        prefersEnlargedIsland.toggle()
     }
 
     let headerMenu = HeaderMenuStore()

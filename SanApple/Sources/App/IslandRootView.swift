@@ -602,10 +602,10 @@ func botPosition(mode: IslandMode, view: IslandView, islandW: CGFloat, islandH: 
             let heldOpen = AppState.shared.pendingApproval != nil || AppState.shared.voiceMailDraft != nil
             let avoidsNotch = hasNotch && !placement.isCorner
             let railExtra: CGFloat = (view != .greeting && view != .confused && AppState.shared.headerMenu.hasHeaderOverflow(
-                islandWidth: islandW, notchWidth: AppState.shared.notchWidth, avoidsNotch: avoidsNotch, heldOpen: heldOpen, state: AppState.shared
+                islandWidth: islandW, notchWidth: AppState.shared.notchWidth, avoidsNotch: avoidsNotch, heldOpen: heldOpen, view: view, state: AppState.shared
             )) ? 28 : 0
             let headerBottom: CGFloat = 46 + railExtra
-            if AppState.shared.islandEnlarged {
+            if AppState.shared.isEnlarged(for: view) {
                 // Enlarged island top-aligns Overview right beneath the header bar.
                 cy = headerBottom + (view == .overview ? 60 : 54)
             } else {
@@ -791,6 +791,7 @@ struct IslandHeader: View {
             notchWidth: state.notchWidth,
             avoidsNotch: avoidsNotch,
             heldOpen: heldOpen,
+            view: state.view,
             state: state
         )
         let wingWidth: CGFloat? = avoidsNotch
@@ -1032,7 +1033,7 @@ struct IslandHeader: View {
             .onHover { soundHovered = $0 }
             .help(state.soundEnabled ? "Mute sound" : "Unmute sound")
         case .enlarge:
-            Button { state.islandEnlarged.toggle() } label: {
+            Button { state.toggleIslandSize() } label: {
                 Image(systemName: state.islandEnlarged ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(state.islandEnlarged ? SanTokens.onAccent : SanTokens.textSecondary)

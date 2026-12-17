@@ -248,7 +248,7 @@ enum HeaderMenuItem: String, CaseIterable, Identifiable, Codable, Sendable {
         case .sound:
             state.soundEnabled.toggle()
         case .enlarge:
-            state.islandEnlarged.toggle()
+            state.toggleIslandSize()
         }
     }
 }
@@ -347,9 +347,9 @@ final class HeaderMenuStore: ObservableObject {
     /// Computes exact notch-safe header placement so 0 icons ever collide with the
     /// physical MacBook camera dead-zone. Excess pinned items automatically route
     /// to `overflow` (rendered in the Below-Camera Overflow Rail).
-    func splitForHeader(islandWidth: CGFloat, notchWidth: CGFloat, avoidsNotch: Bool, heldOpen: Bool, state: AppState) -> NotchSafeSplit {
-        let leftAll = pinnedItems(on: .left, state: state)
-        let rightAll = pinnedItems(on: .right, state: state)
+    func splitForHeader(islandWidth: CGFloat, notchWidth: CGFloat, avoidsNotch: Bool, heldOpen: Bool, view: IslandView, state: AppState) -> NotchSafeSplit {
+        let leftAll = pinnedItems(on: .left, state: state).filter { $0 != .enlarge || view.supportsEnlargedSize }
+        let rightAll = pinnedItems(on: .right, state: state).filter { $0 != .enlarge || view.supportsEnlargedSize }
 
         if avoidsNotch {
             // Leave a generous 24pt safety buffer around the physical camera notch.
@@ -416,8 +416,8 @@ final class HeaderMenuStore: ObservableObject {
         }
     }
 
-    func hasHeaderOverflow(islandWidth: CGFloat, notchWidth: CGFloat, avoidsNotch: Bool, heldOpen: Bool, state: AppState) -> Bool {
-        !splitForHeader(islandWidth: islandWidth, notchWidth: notchWidth, avoidsNotch: avoidsNotch, heldOpen: heldOpen, state: state).overflow.isEmpty
+    func hasHeaderOverflow(islandWidth: CGFloat, notchWidth: CGFloat, avoidsNotch: Bool, heldOpen: Bool, view: IslandView, state: AppState) -> Bool {
+        !splitForHeader(islandWidth: islandWidth, notchWidth: notchWidth, avoidsNotch: avoidsNotch, heldOpen: heldOpen, view: view, state: state).overflow.isEmpty
     }
 
     private func save() {
@@ -444,7 +444,7 @@ struct MainMenuIslandView: View {
         let pinnedCount = HeaderMenuItem.allCases.filter { $0.isAvailable(in: state) && menu.isPinned($0) }.count
         let avoidsNotch = state.hasNotch && state.islandPlacement == .notch
         let currentW = islandSize(mode: .expanded, view: state.view, nw: state.notchWidth, nh: state.notchHeight).0
-        let split = menu.splitForHeader(islandWidth: currentW, notchWidth: state.notchWidth, avoidsNotch: avoidsNotch, heldOpen: false, state: state)
+        let split = menu.splitForHeader(islandWidth: currentW, notchWidth: state.notchWidth, avoidsNotch: avoidsNotch, heldOpen: false, view: state.view, state: state)
 
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {

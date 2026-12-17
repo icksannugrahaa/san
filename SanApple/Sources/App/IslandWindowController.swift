@@ -2306,11 +2306,11 @@ func islandSize(mode: IslandMode, view: IslandView,
         func extraRail(_ w: CGFloat) -> CGFloat {
             if view == .greeting || view == .confused { return 0 }
             let hasOverflow = AppState.shared.headerMenu.hasHeaderOverflow(
-                islandWidth: w, notchWidth: nw, avoidsNotch: avoidsNotch, heldOpen: heldOpen, state: AppState.shared
+                islandWidth: w, notchWidth: nw, avoidsNotch: avoidsNotch, heldOpen: heldOpen, view: view, state: AppState.shared
             )
             return hasOverflow ? 28 : 0
         }
-        if AppState.shared.islandEnlarged {
+        if AppState.shared.isEnlarged(for: view) {
             let frame = IslandWindowController.currentScreen?.visibleFrame
             let w = min(900, max(1, (frame?.width ?? 980) - 2 * IslandPlacement.margin))
             let h = min(500, max(1, (frame?.height ?? 560) - 2 * IslandPlacement.margin))
