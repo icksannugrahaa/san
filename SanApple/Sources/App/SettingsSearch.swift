@@ -133,7 +133,7 @@ final class SettingsSearch: ObservableObject {
             e("chat.others", .chat, "chat.other-providers.title", ["Google AI", "OpenAI", "DeepSeek", "Gemini"]),
             e("chat.local", .chat, "chat.local.title", ["Ollama", "LM Studio"]),
             e("integrations.all", .integrations, "Integrations",
-              ["Stripe", "GitHub", "Vercel", "n8n", "Notion", "Resend", "Cal.com", "WhatsApp", "Spotify", "Crypto", "Sandoro",
+              ["Stripe", "GitHub", "Vercel", "n8n", "Notion", "Resend", "Cal.com", "WhatsApp", "Spotify", "Crypto", "Sandoro", "SanDrive",
                "crypto.exchange", "crypto.currency", "sandoro.work", "sandoro.rest", "sandoro.hint"]),
             // Notch → Voice, Shortcuts
             e("voice.wake", .voice, "«\u{202F}OK SAN\u{202F}» — voice wake word", ["Enable voice command", "Request permissions"]),

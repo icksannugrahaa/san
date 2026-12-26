@@ -24,6 +24,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         WhatsAppGOWAProcess.shared.stopNow()
         // Always stop Mihomo and restore macOS System Proxy on quit.
         SanVPNController.shared.shutdownNow()
+        // Unmount SanDrive Finder volume on quit.
+        SanDriveMountManager.shared.shutdownNow()
         #endif
         DemoEngine.shared.stop()
         HotKeyCenter.shared.unregisterAll()
@@ -43,6 +45,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #if !APPSTORE
         // Restore macOS System Proxy and clean up stale Mihomo process after any unexpected termination.
         SanVPNController.shared.recoverFromCrashIfNeeded()
+        // Re-mount SanDrive in Finder if auto-mount is enabled.
+        SanDriveMountManager.shared.autoMountIfNeeded()
         #endif
         #if APPSTORE
         NSApp.setActivationPolicy(.accessory)

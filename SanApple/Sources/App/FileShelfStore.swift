@@ -301,6 +301,7 @@ final class FileShelfStore: ObservableObject {
 struct FileShelfUploadView: View {
     @ObservedObject var state: AppState
     @ObservedObject private var shelf = FileShelfStore.shared
+    @ObservedObject private var sanDrive = SanDriveStore.shared
     #if !APPSTORE
     @ObservedObject private var phone = PhoneBridgeStore.shared
     #endif
@@ -391,6 +392,29 @@ struct FileShelfUploadView: View {
                 .lineLimit(1)
             }
             #endif
+            if let driveTx = sanDrive.activeUploadText {
+                HStack(spacing: 4) {
+                    if let pct = sanDrive.activeUploadProgress {
+                        Text("\(driveTx) \(Int(pct * 100))%")
+                    } else {
+                        Text(driveTx)
+                    }
+                }
+                .font(.system(size: 9.5, weight: .medium))
+                .foregroundStyle(Color(hex: "#60A5FA"))
+                .lineLimit(1)
+            } else if let driveErr = sanDrive.lastError {
+                Button {
+                    sanDrive.clearError()
+                } label: {
+                    Label(driveErr, systemImage: "exclamationmark.triangle.fill")
+                        .font(.system(size: 9.5, weight: .medium))
+                        .foregroundStyle(Color(hex: "#F87171"))
+                        .lineLimit(1)
+                }
+                .buttonStyle(.plain)
+                .help(driveErr)
+            }
 
             Spacer(minLength: 4)
 
@@ -528,6 +552,22 @@ struct FileShelfUploadView: View {
             .overlay(FileShelfDragSourceView(url: item.url, isImage: item.isImage))
 
             // Upload actions (preserves & enhances SAN's original Upload Files flow!)
+            if sanDrive.isConfigured {
+                Button {
+                    sanDrive.uploadShelfItem(item)
+                } label: {
+                    Label("SanDrive", systemImage: "icloud.and.arrow.up")
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundStyle(Color(hex: "#0B0C0E"))
+                        .padding(.horizontal, 7.5)
+                        .padding(.vertical, 4.5)
+                        .background(Color(hex: "#60A5FA"))
+                        .clipShape(RoundedRectangle(cornerRadius: 5))
+                }
+                .buttonStyle(.plain)
+                .help("Upload to SanDrive (\(SanDrivePath.join(sanDrive.rootPrefix, "shelf")))")
+            }
+
             #if !APPSTORE
             if phone.canShareFiles {
                 Button {

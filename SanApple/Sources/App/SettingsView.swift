@@ -1790,6 +1790,9 @@ struct SettingsView: View {
                 .onChange(of: sandoroWork) { _, _ in applySandoroSettings() }
                 .onChange(of: sandoroRest) { _, _ in applySandoroSettings() }
 
+                SanDriveSettingsSection()
+                    .padding(.top, 4)
+
                 #if !APPSTORE
                 // Portfolio: exchange accounts + wallets (GitHub build, like its pill).
                 PortfolioSettingsSection()
