@@ -25,7 +25,7 @@ enum IslandView: String, CaseIterable {
 
     var supportsEnlargedSize: Bool {
         switch self {
-        case .approval, .question, .error, .finished, .alert, .update, .sandroid:
+        case .approval, .question, .error, .finished, .update, .sandroid:
             return false
         default:
             return true
