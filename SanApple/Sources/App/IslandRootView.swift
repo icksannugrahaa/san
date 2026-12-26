@@ -39,7 +39,7 @@ struct CornerBot: View {
     @ObservedObject var state: AppState
 
     #if !APPSTORE
-    private var isSystemMonitorView: Bool { state.mode == .expanded && (state.view == .systemMonitor || state.view == .cleanStorage || state.view == .clips || state.view == .totp || state.view == .tempMail || state.view == .devTools || state.view == .passwords || state.view == .phone || state.view == .upload || state.view == .mainMenu) }
+    private var isSystemMonitorView: Bool { state.mode == .expanded && (state.view == .systemMonitor || state.view == .cleanStorage || state.view == .clips || state.view == .totp || state.view == .tempMail || state.view == .devTools || state.view == .translate || state.view == .passwords || state.view == .vpn || state.view == .phone || state.view == .upload || state.view == .mainMenu) }
     #else
     private var isSystemMonitorView: Bool { state.mode == .expanded && (state.view == .upload || state.view == .mainMenu) }
     #endif
@@ -51,7 +51,7 @@ struct CornerBot: View {
         let (w, fixedH) = islandSize(mode: state.mode, view: state.view, progress: state.uploadProgress,
                                      nw: state.notchWidth, nh: state.notchHeight)
         // The chat grows with the conversation (IslandContainer.chatPromptHeight).
-        let h = state.mode == .expanded && state.view == .prompt
+        let h = state.mode == .expanded && state.view == .prompt && !state.islandEnlarged
             ? min(300, 240 + CGFloat(state.chatHistory.count) * 40) : fixedH
         let hidden = state.mode == .expanded && (state.view == .greeting
             || (upload.isActive && [.upload, .uploading, .choose].contains(state.view)))
@@ -105,7 +105,7 @@ struct IslandContainer: View {
     }
 
     #if !APPSTORE
-    private var isSystemMonitorView: Bool { state.mode == .expanded && (state.view == .systemMonitor || state.view == .cleanStorage || state.view == .clips || state.view == .totp || state.view == .tempMail || state.view == .devTools || state.view == .passwords || state.view == .phone || state.view == .upload || state.view == .mainMenu) }
+    private var isSystemMonitorView: Bool { state.mode == .expanded && (state.view == .systemMonitor || state.view == .cleanStorage || state.view == .clips || state.view == .totp || state.view == .tempMail || state.view == .devTools || state.view == .translate || state.view == .passwords || state.view == .vpn || state.view == .phone || state.view == .upload || state.view == .mainMenu) }
     #else
     private var isSystemMonitorView: Bool { state.mode == .expanded && (state.view == .upload || state.view == .mainMenu) }
     #endif
@@ -322,25 +322,25 @@ struct IslandContainer: View {
             islandTopRadius  = state.islandPlacement.isCorner ? cornerRadius : 0
         }
         .onReceive(state.headerMenu.objectWillChange) { _ in
-            guard state.mode == .expanded, state.view != .prompt else { return }
+            guard state.mode == .expanded else { return }
             DispatchQueue.main.async {
                 let (w, h) = islandSize(mode: .expanded, view: state.view,
                                         progress: state.uploadProgress,
                                         nw: state.notchWidth, nh: state.notchHeight)
                 withAnimation(openSpring) {
                     islandWidth  = w
-                    islandHeight = h
+                    islandHeight = state.view == .prompt ? chatPromptHeight : h
                 }
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .islandResize)) { _ in
-            guard state.mode == .expanded, state.view != .prompt else { return }
+            guard state.mode == .expanded else { return }
             let (w, h) = islandSize(mode: .expanded, view: state.view,
                                     progress: state.uploadProgress,
                                     nw: state.notchWidth, nh: state.notchHeight)
             withAnimation(openSpring) {
                 islandWidth  = w
-                islandHeight = h
+                islandHeight = state.view == .prompt ? chatPromptHeight : h
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .botGreet)) { _ in
@@ -602,10 +602,10 @@ func botPosition(mode: IslandMode, view: IslandView, islandW: CGFloat, islandH: 
             let heldOpen = AppState.shared.pendingApproval != nil || AppState.shared.voiceMailDraft != nil
             let avoidsNotch = hasNotch && !placement.isCorner
             let railExtra: CGFloat = (view != .greeting && view != .confused && AppState.shared.headerMenu.hasHeaderOverflow(
-                islandWidth: islandW, notchWidth: AppState.shared.notchWidth, avoidsNotch: avoidsNotch, heldOpen: heldOpen, state: AppState.shared
+                islandWidth: islandW, notchWidth: AppState.shared.notchWidth, avoidsNotch: avoidsNotch, heldOpen: heldOpen, view: view, state: AppState.shared
             )) ? 28 : 0
             let headerBottom: CGFloat = 46 + railExtra
-            if AppState.shared.islandEnlarged {
+            if AppState.shared.isEnlarged(for: view) {
                 // Enlarged island top-aligns Overview right beneath the header bar.
                 cy = headerBottom + (view == .overview ? 60 : 54)
             } else {
@@ -724,7 +724,7 @@ struct IslandContentView: View {
                 ForEach(IslandView.allCases, id: \.self) { v in
                     let active = state.view == v
                     #if !APPSTORE
-                    let isMonitorTall = (v == .systemMonitor || v == .cleanStorage || v == .clips || v == .totp || v == .tempMail || v == .devTools || v == .passwords || v == .phone || v == .upload || v == .mainMenu) && active
+                    let isMonitorTall = (v == .systemMonitor || v == .cleanStorage || v == .clips || v == .totp || v == .tempMail || v == .devTools || v == .translate || v == .passwords || v == .vpn || v == .phone || v == .upload || v == .mainMenu) && active
                     #else
                     let isMonitorTall = (v == .upload || v == .mainMenu) && active
                     #endif
@@ -791,6 +791,7 @@ struct IslandHeader: View {
             notchWidth: state.notchWidth,
             avoidsNotch: avoidsNotch,
             heldOpen: heldOpen,
+            view: state.view,
             state: state
         )
         let wingWidth: CGFloat? = avoidsNotch
@@ -967,11 +968,23 @@ struct IslandHeader: View {
                 .help("Dev Tools")
                 .accessibilityLabel("Dev Tools")
             #endif
+        case .translate:
+            #if !APPSTORE
+            TabButton(icon: "character.bubble", view: .translate, state: state)
+                .help(String(localized: "hub.page.translate"))
+                .accessibilityLabel(String(localized: "hub.page.translate"))
+            #endif
         case .passwords:
             #if !APPSTORE
             TabButton(icon: "key.fill", view: .passwords, state: state)
                 .help("Passwords")
                 .accessibilityLabel("Passwords")
+            #endif
+        case .vpn:
+            #if !APPSTORE
+            TabButton(icon: "network.badge.shield.half.filled", view: .vpn, state: state)
+                .help("SAN VPN")
+                .accessibilityLabel("SAN VPN")
             #endif
         case .phone:
             #if !APPSTORE
@@ -1026,7 +1039,7 @@ struct IslandHeader: View {
             .onHover { soundHovered = $0 }
             .help(state.soundEnabled ? "Mute sound" : "Unmute sound")
         case .enlarge:
-            Button { state.islandEnlarged.toggle() } label: {
+            Button { state.toggleIslandSize() } label: {
                 Image(systemName: state.islandEnlarged ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(state.islandEnlarged ? SanTokens.onAccent : SanTokens.textSecondary)

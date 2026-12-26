@@ -88,6 +88,7 @@ final class SettingsSearch: ObservableObject {
             e("flow.dictionary", .dictionary, "hub.page.dictionary", ["hub.replacements"]),
             e("flow.snippets", .snippets, "hub.page.snippets"),
             e("flow.styles", .styles, "hub.page.styles", ["hub.cleanup", "hub.style-default", "hub.style-apps"]),
+            e("flow.translate-page", .translate, "hub.page.translate", ["flow.translate", "flow.translate-detail", "hub.translate-sub"]),
             e("flow.keys", .settings, "hub.settings.keys",
               ["flow.enable", "hub.settings.hold", "flow.key-custom", "flow.shortcut.title", "flow.edge", "flow.mute-mac", "hub.settings.handsfree", "flow.one-tap", "hub.settings.paste-again", "hub.settings.cancel"]),
             e("flow.ai", .settings, "flow.ai.title", ["flow.prompt-mode", "flow.translate"]),
@@ -132,7 +133,7 @@ final class SettingsSearch: ObservableObject {
             e("chat.others", .chat, "chat.other-providers.title", ["Google AI", "OpenAI", "DeepSeek", "Gemini"]),
             e("chat.local", .chat, "chat.local.title", ["Ollama", "LM Studio"]),
             e("integrations.all", .integrations, "Integrations",
-              ["Stripe", "GitHub", "Vercel", "n8n", "Notion", "Resend", "Cal.com", "WhatsApp", "Spotify", "Crypto", "Sandoro",
+              ["Stripe", "GitHub", "Vercel", "n8n", "Notion", "Resend", "Cal.com", "WhatsApp", "Spotify", "Crypto", "Sandoro", "SanDrive",
                "crypto.exchange", "crypto.currency", "sandoro.work", "sandoro.rest", "sandoro.hint"]),
             // Notch → Voice, Shortcuts
             e("voice.wake", .voice, "«\u{202F}OK SAN\u{202F}» — voice wake word", ["Enable voice command", "Request permissions"]),

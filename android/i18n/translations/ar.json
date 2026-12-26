@@ -493,7 +493,18 @@
     "history_export": "تصدير كنص",
     "history_export_header": "SAN · القرارات الأخيرة",
     "mute_agents": "كتم إشعارات وكيل",
-    "mute_agents_hint": "تبقى إشعارات الانتهاء والفشل وبلوغ الحد للوكلاء الذين تختارهم صامتة. الطلبات والأسئلة تصلك دائمًا."
+    "mute_agents_hint": "تبقى إشعارات الانتهاء والفشل وبلوغ الحد للوكلاء الذين تختارهم صامتة. الطلبات والأسئلة تصلك دائمًا.",
+    "translate_title": "ترجمة",
+    "translate_to": "ترجمة إلى",
+    "translate_input": "النص المراد ترجمته",
+    "translate_placeholder": "اكتب النص أو الصقه…",
+    "translate_action": "ترجمة",
+    "translate_result": "الترجمة",
+    "translate_empty": "تظهر الترجمة هنا.",
+    "translate_busy": "جارٍ الترجمة…",
+    "translate_copy": "نسخ",
+    "translate_clear": "مسح",
+    "translate_ref_empty": "اكتب شيئًا لترجمته."
   },
   "plurals": {
     "widget_n_waiting": {

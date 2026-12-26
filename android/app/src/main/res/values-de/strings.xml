@@ -495,6 +495,17 @@
     <string name="history_export_header">SAN · letzte Entscheidungen</string>
     <string name="mute_agents">Benachrichtigungen eines Agenten stummschalten</string>
     <string name="mute_agents_hint">Fertig-, Fehler- und Limitmeldungen der ausgewählten Agenten bleiben stumm. Anfragen und Fragen kommen immer an.</string>
+    <string name="translate_title">Übersetzen</string>
+    <string name="translate_to">Übersetzen nach</string>
+    <string name="translate_input">Zu übersetzender Text</string>
+    <string name="translate_placeholder">Text eingeben oder einfügen…</string>
+    <string name="translate_action">Übersetzen</string>
+    <string name="translate_result">Übersetzung</string>
+    <string name="translate_empty">Die Übersetzung erscheint hier.</string>
+    <string name="translate_busy">Wird übersetzt…</string>
+    <string name="translate_copy">Kopieren</string>
+    <string name="translate_clear">Löschen</string>
+    <string name="translate_ref_empty">Etwas zum Übersetzen eingeben.</string>
     <plurals name="widget_n_waiting">
         <item quantity="one">%1$d wartet</item>
         <item quantity="other">%1$d warten</item>

@@ -34,7 +34,10 @@ struct TempMailIslandView: View {
     // Setup tab inputs
     @State private var cfURLDraft = ""
     @State private var richMailURLDraft = ""
+    @State private var mailporaryURLDraft = ""
     @State private var apiKeyDraft = ""
+    @State private var gmailEmailDraft = ""
+    @State private var gmailAppPasswordDraft = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -76,6 +79,18 @@ struct TempMailIslandView: View {
     private func syncSetupDrafts() {
         cfURLDraft = store.cloudflareBaseURL
         richMailURLDraft = store.richMailBaseURL
+        mailporaryURLDraft = store.mailporaryBaseURL
+        gmailEmailDraft = store.gmailEmail
+    }
+
+    private func providerAccent(_ provider: TempMailProvider) -> Color {
+        switch provider {
+        case .cloudflare: SanTokens.accentBright
+        case .richmail: SanTokens.info
+        case .mailporary: SanTokens.amber
+        case .mailporaryOutlook: SanTokens.info
+        case .google: SanTokens.danger
+        }
     }
 
     private func copyText(_ text: String, tag: String) {
@@ -218,15 +233,14 @@ struct TempMailIslandView: View {
     private var addressStrip: some View {
         HStack(spacing: 6) {
             if let mailbox = store.activeMailbox {
+                let badgeColor = providerAccent(mailbox.provider)
                 // Provider badge
                 Text(mailbox.provider.shortBadge)
                     .font(.system(size: 9, weight: .bold, design: .monospaced))
-                    .foregroundStyle(mailbox.provider == .cloudflare ? SanTokens.accentBright : SanTokens.info)
+                    .foregroundStyle(badgeColor)
                     .padding(.horizontal, 5)
                     .padding(.vertical, 2.5)
-                    .background(
-                        (mailbox.provider == .cloudflare ? SanTokens.accent : SanTokens.info).opacity(0.16)
-                    )
+                    .background(badgeColor.opacity(0.16))
                     .clipShape(RoundedRectangle(cornerRadius: 4))
 
                 // Clickable address -> copy
@@ -297,23 +311,25 @@ struct TempMailIslandView: View {
             .disabled(store.isGenerating || !store.isCurrentProviderConfigured)
             .help("Generate a new random email address")
 
-            // Custom username toggle
-            smallActionButton(
-                icon: showingCustomForm ? "xmark" : "at",
-                tint: showingCustomForm ? SanTokens.accentBright : SanTokens.textSecondary,
-                help: "Custom username & domain"
-            ) {
-                showingCustomForm.toggle()
-                if showingCustomForm {
-                    if store.domains.isEmpty && store.isCurrentProviderConfigured {
-                        Task { await store.refreshDomains(silent: true) }
+            // Custom username toggle (hidden for providers that assign addresses upstream)
+            if store.provider.supportsCustomAddress {
+                smallActionButton(
+                    icon: showingCustomForm ? "xmark" : "at",
+                    tint: showingCustomForm ? SanTokens.accentBright : SanTokens.textSecondary,
+                    help: store.provider == .google ? "Custom +tag alias" : "Custom username & domain"
+                ) {
+                    showingCustomForm.toggle()
+                    if showingCustomForm {
+                        if store.provider.usesDomainsList && store.domains.isEmpty && store.isCurrentProviderConfigured {
+                            Task { await store.refreshDomains(silent: true) }
+                        }
+                        focusPanel()
+                        customUserFocused = true
                     }
-                    focusPanel()
-                    customUserFocused = true
                 }
             }
 
-            if store.activeMailbox != nil && !store.messages.isEmpty {
+            if let active = store.activeMailbox, active.provider.supportsRemoteDelete, !store.messages.isEmpty {
                 smallActionButton(
                     icon: "trash",
                     tint: SanTokens.danger.opacity(0.9),
@@ -332,67 +348,92 @@ struct TempMailIslandView: View {
 
     private var customAddressRow: some View {
         HStack(spacing: 6) {
-            TextField("custom_name", text: $customUsername)
-                .textFieldStyle(.plain)
-                .font(.system(size: 11, design: .monospaced))
-                .foregroundStyle(SanTokens.textPrimary)
-                .focused($customUserFocused)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 4)
-                .background(SanTokens.bg)
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(SanTokens.border, lineWidth: 1))
-                .clipShape(RoundedRectangle(cornerRadius: 6))
-                .onSubmit { submitCustomAddress() }
+            if store.provider == .google {
+                let parts = TempMailParser.splitGmailAddress(store.gmailEmail)
+                Text("\(parts?.local ?? "user")+")
+                    .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                    .foregroundStyle(SanTokens.textSecondary)
+                    .lineLimit(1)
 
-            Text("@")
-                .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                .foregroundStyle(SanTokens.textMuted)
+                TextField("custom_tag", text: $customUsername)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(SanTokens.textPrimary)
+                    .focused($customUserFocused)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 4)
+                    .background(SanTokens.bg)
+                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(SanTokens.border, lineWidth: 1))
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .onSubmit { submitCustomAddress() }
 
-            if store.domains.isEmpty {
-                Button {
-                    Task { await store.refreshDomains(silent: false) }
-                } label: {
-                    Text(store.isLoadingDomains ? "Loading…" : "Load domains")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(SanTokens.info)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 4)
-                        .background(SanTokens.surfaceElevated)
-                        .clipShape(RoundedRectangle(cornerRadius: 6))
-                }
-                .buttonStyle(.plain)
+                Text("@\(parts?.domain ?? "gmail.com")")
+                    .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                    .foregroundStyle(SanTokens.textMuted)
+                    .lineLimit(1)
             } else {
-                Menu {
-                    ForEach(store.domains, id: \.self) { dom in
-                        Button {
-                            store.selectedDomain = dom
-                        } label: {
-                            HStack {
-                                Text(dom)
-                                if dom == store.selectedDomain {
-                                    Image(systemName: "checkmark")
+                TextField("custom_name", text: $customUsername)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(SanTokens.textPrimary)
+                    .focused($customUserFocused)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 4)
+                    .background(SanTokens.bg)
+                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(SanTokens.border, lineWidth: 1))
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .onSubmit { submitCustomAddress() }
+
+                Text("@")
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(SanTokens.textMuted)
+
+                if store.domains.isEmpty {
+                    Button {
+                        Task { await store.refreshDomains(silent: false) }
+                    } label: {
+                        Text(store.isLoadingDomains ? "Loading…" : "Load domains")
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(SanTokens.info)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 4)
+                            .background(SanTokens.surfaceElevated)
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    Menu {
+                        ForEach(store.domains, id: \.self) { dom in
+                            Button {
+                                store.selectedDomain = dom
+                            } label: {
+                                HStack {
+                                    Text(dom)
+                                    if dom == store.selectedDomain {
+                                        Image(systemName: "checkmark")
+                                    }
                                 }
                             }
                         }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(store.selectedDomain.isEmpty ? (store.domains.first ?? "") : store.selectedDomain)
+                                .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                                .foregroundStyle(SanTokens.textPrimary)
+                                .lineLimit(1)
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 8.5, weight: .semibold))
+                                .foregroundStyle(SanTokens.textSecondary)
+                        }
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 4)
+                        .background(SanTokens.surfaceElevated)
+                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(SanTokens.border, lineWidth: 1))
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
                     }
-                } label: {
-                    HStack(spacing: 4) {
-                        Text(store.selectedDomain.isEmpty ? (store.domains.first ?? "") : store.selectedDomain)
-                            .font(.system(size: 10.5, weight: .medium, design: .monospaced))
-                            .foregroundStyle(SanTokens.textPrimary)
-                            .lineLimit(1)
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 8.5, weight: .semibold))
-                            .foregroundStyle(SanTokens.textSecondary)
-                    }
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 4)
-                    .background(SanTokens.surfaceElevated)
-                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(SanTokens.border, lineWidth: 1))
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
                 }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
             }
 
             Button {
@@ -709,8 +750,10 @@ struct TempMailIslandView: View {
                     .buttonStyle(.plain)
                 }
 
-                smallActionButton(icon: "trash", tint: SanTokens.danger, help: "Delete message") {
-                    Task { await store.deleteMessage(msg) }
+                if store.activeMailbox?.provider.supportsRemoteDelete == true {
+                    smallActionButton(icon: "trash", tint: SanTokens.danger, help: "Delete message") {
+                        Task { await store.deleteMessage(msg) }
+                    }
                 }
             }
 
@@ -785,14 +828,13 @@ struct TempMailIslandView: View {
                                         Circle()
                                             .fill(isCurrent ? SanTokens.accentBright : SanTokens.borderStrong)
                                             .frame(width: 6, height: 6)
+                                        let badgeColor = providerAccent(box.provider)
                                         Text(box.provider.shortBadge)
                                             .font(.system(size: 8.5, weight: .bold, design: .monospaced))
-                                            .foregroundStyle(box.provider == .cloudflare ? SanTokens.accentBright : SanTokens.info)
+                                            .foregroundStyle(badgeColor)
                                             .padding(.horizontal, 4.5)
                                             .padding(.vertical, 2)
-                                            .background(
-                                                (box.provider == .cloudflare ? SanTokens.accent : SanTokens.info).opacity(0.15)
-                                            )
+                                            .background(badgeColor.opacity(0.15))
                                             .clipShape(RoundedRectangle(cornerRadius: 4))
                                         Text(box.address)
                                             .font(.system(size: 11, weight: isCurrent ? .semibold : .medium, design: .monospaced))
@@ -853,29 +895,34 @@ struct TempMailIslandView: View {
                         .foregroundStyle(SanTokens.textSecondary)
                         .frame(width: 72, alignment: .leading)
 
-                    HStack(spacing: 4) {
-                        ForEach(TempMailProvider.allCases) { prov in
-                            Button {
-                                store.provider = prov
-                                store.statusError = nil
-                                store.statusNote = nil
-                                Task { await store.refreshDomains(silent: true) }
-                            } label: {
-                                Text(prov.displayName)
-                                    .font(.system(size: 10.5, weight: store.provider == prov ? .semibold : .medium))
-                                    .foregroundStyle(store.provider == prov ? SanTokens.onAccent : SanTokens.textSecondary)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 4)
-                                    .background(store.provider == prov ? SanTokens.accentBright : SanTokens.surfaceElevated)
-                                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 4) {
+                            ForEach(TempMailProvider.allCases) { prov in
+                                Button {
+                                    store.provider = prov
+                                    if !prov.supportsCustomAddress {
+                                        showingCustomForm = false
+                                    }
+                                    store.statusError = nil
+                                    store.statusNote = nil
+                                    Task { await store.refreshDomains(silent: true) }
+                                } label: {
+                                    Text(prov.displayName)
+                                        .font(.system(size: 10.5, weight: store.provider == prov ? .semibold : .medium))
+                                        .foregroundStyle(store.provider == prov ? SanTokens.onAccent : SanTokens.textSecondary)
+                                        .padding(.horizontal, 9)
+                                        .padding(.vertical, 4)
+                                        .background(store.provider == prov ? SanTokens.accentBright : SanTokens.surfaceElevated)
+                                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                                }
+                                .buttonStyle(.plain)
                             }
-                            .buttonStyle(.plain)
                         }
                     }
-                    Spacer()
                 }
 
-                if store.provider == .cloudflare {
+                switch store.provider {
+                case .cloudflare:
                     // Cloudflare Worker URL
                     HStack(spacing: 8) {
                         Text("Worker URL")
@@ -927,7 +974,8 @@ struct TempMailIslandView: View {
                     Text("Compatible with vwh/temp-mail Cloudflare Worker (/domains, /emails/{addr}, /inbox/{id}). API Key stays in macOS Keychain.")
                         .font(.system(size: 9.5))
                         .foregroundStyle(SanTokens.textMuted)
-                } else {
+
+                case .richmail:
                     // RichMail URL
                     HStack(spacing: 8) {
                         Text("Base URL")
@@ -950,6 +998,132 @@ struct TempMailIslandView: View {
                     Text("Public RichMail service (no API key needed). First request may take ~30s on Render free tier cold start.")
                         .font(.system(size: 9.5))
                         .foregroundStyle(SanTokens.textMuted)
+
+                case .mailporary:
+                    HStack(spacing: 8) {
+                        Text("Base URL")
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(SanTokens.textSecondary)
+                            .frame(width: 72, alignment: .leading)
+
+                        TextField(TempMailDefaults.defaultMailporaryBaseURL, text: $mailporaryURLDraft)
+                            .textFieldStyle(.plain)
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(SanTokens.textPrimary)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 5)
+                            .background(SanTokens.bg)
+                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(SanTokens.border, lineWidth: 1))
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                            .onSubmit { applySetupAndTest() }
+                    }
+
+                    Text("Uses built-in Mailporary domains (may expire upstream) and automatically bootstraps an in-memory edge_sid browser session.")
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(SanTokens.textMuted)
+
+                case .mailporaryOutlook:
+                    HStack(spacing: 8) {
+                        Text("Base URL")
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(SanTokens.textSecondary)
+                            .frame(width: 72, alignment: .leading)
+
+                        TextField(TempMailDefaults.defaultMailporaryBaseURL, text: $mailporaryURLDraft)
+                            .textFieldStyle(.plain)
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(SanTokens.textPrimary)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 5)
+                            .background(SanTokens.bg)
+                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(SanTokens.border, lineWidth: 1))
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                            .onSubmit { applySetupAndTest() }
+                    }
+
+                    Text("Requests @outlook.com / @hotmail.com addresses from Mailporary's upstream pool using an in-memory edge_sid session.")
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(SanTokens.textMuted)
+
+                case .google:
+                    HStack(spacing: 8) {
+                        Text("Gmail")
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(SanTokens.textSecondary)
+                            .frame(width: 72, alignment: .leading)
+
+                        TextField("you@gmail.com", text: $gmailEmailDraft)
+                            .textFieldStyle(.plain)
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(SanTokens.textPrimary)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 5)
+                            .background(SanTokens.bg)
+                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(SanTokens.border, lineWidth: 1))
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                            .onSubmit { applySetupAndTest() }
+                    }
+
+                    HStack(spacing: 8) {
+                        Text("App Pass")
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(SanTokens.textSecondary)
+                            .frame(width: 72, alignment: .leading)
+
+                        SecureField(store.hasGmailAppPassword ? "Saved in Keychain (enter to replace)" : "16-char Google App Password", text: $gmailAppPasswordDraft)
+                            .textFieldStyle(.plain)
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(SanTokens.textPrimary)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 5)
+                            .background(SanTokens.bg)
+                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(SanTokens.border, lineWidth: 1))
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                            .onSubmit { applySetupAndTest() }
+
+                        if store.hasGmailAppPassword {
+                            Button("Clear") {
+                                store.saveGmailAppPassword("")
+                                gmailAppPasswordDraft = ""
+                            }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(SanTokens.danger)
+                        }
+                    }
+
+                    HStack(spacing: 8) {
+                        Text("Alias Mode")
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(SanTokens.textSecondary)
+                            .frame(width: 72, alignment: .leading)
+
+                        HStack(spacing: 4) {
+                            ForEach(GmailAliasMode.allCases) { mode in
+                                Button {
+                                    store.gmailAliasMode = mode
+                                } label: {
+                                    Text(mode.displayName)
+                                        .font(.system(size: 10, weight: store.gmailAliasMode == mode ? .semibold : .medium))
+                                        .foregroundStyle(store.gmailAliasMode == mode ? SanTokens.accentBright : SanTokens.textSecondary)
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 3.5)
+                                        .background(store.gmailAliasMode == mode ? SanTokens.accentSoft : SanTokens.surfaceElevated)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 5)
+                                                .stroke(store.gmailAliasMode == mode ? SanTokens.accentBorder : SanTokens.border.opacity(0.6), lineWidth: 1)
+                                        )
+                                        .clipShape(RoundedRectangle(cornerRadius: 5))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        Spacer()
+                    }
+
+                    Text("Generates Gmail dot/plus aliases and reads matching messages read-only via imap.gmail.com:993. App Password stays in macOS Keychain.")
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(SanTokens.textMuted)
                 }
 
                 HStack(spacing: 8) {
@@ -963,7 +1137,7 @@ struct TempMailIslandView: View {
                                 Image(systemName: "checkmark.circle.fill")
                                     .font(.system(size: 10))
                             }
-                            Text("Save & Load Domains")
+                            Text(setupActionButtonTitle)
                                 .font(.system(size: 10.5, weight: .semibold))
                         }
                         .foregroundStyle(SanTokens.onAccent)
@@ -988,7 +1162,7 @@ struct TempMailIslandView: View {
                     Spacer()
                 }
 
-                if !store.domains.isEmpty {
+                if store.provider.usesDomainsList && !store.domains.isEmpty {
                     VStack(alignment: .leading, spacing: 5) {
                         Text("Active Domains (\(store.domains.count)) — click to pin default")
                             .font(.system(size: 9.5, weight: .semibold))
@@ -1027,17 +1201,37 @@ struct TempMailIslandView: View {
         }
     }
 
+    private var setupActionButtonTitle: String {
+        switch store.provider {
+        case .google: "Save & Test IMAP"
+        case .mailporaryOutlook: "Save & Verify"
+        case .cloudflare, .richmail, .mailporary: "Save & Load Domains"
+        }
+    }
+
     private func applySetupAndTest() {
-        if store.provider == .cloudflare {
+        switch store.provider {
+        case .cloudflare:
             store.cloudflareBaseURL = cfURLDraft.trimmingCharacters(in: .whitespacesAndNewlines)
             if !apiKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 store.saveCloudflareAPIKey(apiKeyDraft)
                 apiKeyDraft = ""
             }
-        } else {
+        case .richmail:
             let trimmed = richMailURLDraft.trimmingCharacters(in: .whitespacesAndNewlines)
             store.richMailBaseURL = trimmed.isEmpty ? TempMailDefaults.defaultRichMailBaseURL : trimmed
             richMailURLDraft = store.richMailBaseURL
+        case .mailporary, .mailporaryOutlook:
+            let trimmed = mailporaryURLDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+            store.mailporaryBaseURL = trimmed.isEmpty ? TempMailDefaults.defaultMailporaryBaseURL : trimmed
+            mailporaryURLDraft = store.mailporaryBaseURL
+        case .google:
+            store.gmailEmail = gmailEmailDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+            gmailEmailDraft = store.gmailEmail
+            if !gmailAppPasswordDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                store.saveGmailAppPassword(gmailAppPasswordDraft)
+                gmailAppPasswordDraft = ""
+            }
         }
         Task { await store.refreshDomains(silent: false) }
     }

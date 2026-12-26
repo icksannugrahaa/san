@@ -35,7 +35,9 @@ struct IslandViewContent: View {
         case .totp: TOTPIslandView(state: state)
         case .tempMail: TempMailIslandView(state: state)
         case .devTools: DevToolsIslandView(state: state)
+        case .translate: TranslateIslandView(state: state)
         case .passwords: PasswordsIslandView(state: state)
+        case .vpn: SanVPNIslandView(state: state)
         case .phone: PhoneIslandView(state: state)
     #endif
         case .listening:
@@ -4350,6 +4352,7 @@ struct EnlargedHomeQuickGrid: View {
     @ObservedObject private var shelf = FileShelfStore.shared
     @ObservedObject private var phone = PhoneBridgeStore.shared
     @ObservedObject private var tempMail = TempMailStore.shared
+    @ObservedObject private var vpn = SanVPNController.shared
     #endif
 
     private let columns = [
@@ -4360,7 +4363,7 @@ struct EnlargedHomeQuickGrid: View {
     ]
 
     var body: some View {
-        let items: [(HeaderMenuItem, String)] = [
+        let curated: [(HeaderMenuItem, String)] = [
             (.totp, "Generate & Saved"),
             (.tempMail, tempMailSub),
             (.clips, clipsSub),
@@ -4369,10 +4372,20 @@ struct EnlargedHomeQuickGrid: View {
             (.systemMonitor, monitorSub),
             (.phone, phoneSub),
             (.devTools, "JSON · Time · Color"),
+            (.translate, "Any language"),
             (.passwords, "Generator & Vault"),
+            (.vpn, vpnSub),
             (.prompt, "Ask AI / Chat"),
-            (.settings, "Preferences")
-        ].filter { $0.0.isAvailable(in: state) }
+            (.launch, "New Claude session"),
+            (.claudePlan, "Usage plan"),
+            (.settings, "Preferences"),
+            (.sound, state.soundEnabled ? "Audio On" : "Muted")
+        ]
+        let curatedIds = Set(curated.map(\.0))
+        let extras: [(HeaderMenuItem, String)] = HeaderMenuItem.allCases
+            .filter { $0 != .overview && $0 != .enlarge && !curatedIds.contains($0) }
+            .map { ($0, $0.subtitle) }
+        let items = (curated + extras).filter { $0.0.isAvailable(in: state) }
 
         CardBackground(wash: nil) {
             VStack(alignment: .leading, spacing: 10) {
@@ -4455,6 +4468,20 @@ struct EnlargedHomeQuickGrid: View {
         return phone.canSyncClipboard ? phone.primaryDeviceName : "Not connected"
         #else
         return "Android Link"
+        #endif
+    }
+
+    private var vpnSub: String {
+        #if !APPSTORE
+        if vpn.connectionState.isActive {
+            if let info = vpn.exitInfo, !info.countryCode.isEmpty {
+                return "\(SanVPNNodeLocalizer.flagEmoji(for: info.countryCode)) \(info.ip)"
+            }
+            return "Connected"
+        }
+        return "WARP & VPN Gate"
+        #else
+        return "WARP & VPN Gate"
         #endif
     }
 }

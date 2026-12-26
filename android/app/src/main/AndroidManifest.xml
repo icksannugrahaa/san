@@ -94,6 +94,20 @@
                 android:value="Keeps a private, user-initiated connection to the user's own computer so agent approval requests arrive as notifications." />
         </service>
 
+        <!-- SAN VPN: runs optional user-supplied libmihomo.so inside an Android VpnService tunnel. -->
+        <service
+            android:name=".app.SanVpnService"
+            android:exported="false"
+            android:permission="android.permission.BIND_VPN_SERVICE"
+            android:foregroundServiceType="specialUse">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Runs a user-initiated Cloudflare WARP and VPN Gate local proxy tunnel." />
+        </service>
+
         <receiver android:name=".app.ActionReceiver" android:exported="false" />
 
         <!-- The home-screen widget: a short summary, updated by the app when something changes (no timer). -->

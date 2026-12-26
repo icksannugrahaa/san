@@ -495,6 +495,17 @@
     <string name="history_export_header">SAN · 最近の判断</string>
     <string name="mute_agents">エージェントの通知をミュート</string>
     <string name="mute_agents_hint">選択したエージェントの完了、失敗、上限到達の通知をミュートします。リクエストと質問は常に届きます。</string>
+    <string name="translate_title">翻訳</string>
+    <string name="translate_to">翻訳先</string>
+    <string name="translate_input">翻訳するテキスト</string>
+    <string name="translate_placeholder">テキストを入力または貼り付け…</string>
+    <string name="translate_action">翻訳</string>
+    <string name="translate_result">翻訳結果</string>
+    <string name="translate_empty">翻訳がここに表示されます。</string>
+    <string name="translate_busy">翻訳中…</string>
+    <string name="translate_copy">コピー</string>
+    <string name="translate_clear">クリア</string>
+    <string name="translate_ref_empty">翻訳する内容を入力してください。</string>
     <plurals name="widget_n_waiting">
         <item quantity="other">%1$d 件が待機中</item>
     </plurals>

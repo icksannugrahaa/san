@@ -145,6 +145,128 @@ struct TempMailTests {
         precondition(TempMailParser.relativeTimeString(from: now.addingTimeInterval(-300), now: now) == "5m ago")
         precondition(TempMailParser.relativeTimeString(from: now.addingTimeInterval(-7200), now: now) == "2h ago")
 
-        print("TempMail tests passed: URL normalization, Cloudflare & RichMail parsing, OTP extraction, verification links, HTML strip")
+        // 9. Provider raw values & capability flags (bot-sandroid parity)
+        precondition(TempMailProvider.allCases.map(\.rawValue) == [
+            "cloudflare", "richmail", "mailporary", "mailporary_outlook", "google"
+        ])
+        precondition(TempMailProvider.cloudflare.supportsCustomAddress)
+        precondition(TempMailProvider.richmail.supportsCustomAddress)
+        precondition(TempMailProvider.mailporary.supportsCustomAddress)
+        precondition(!TempMailProvider.mailporaryOutlook.supportsCustomAddress)
+        precondition(TempMailProvider.google.supportsCustomAddress)
+
+        precondition(TempMailProvider.cloudflare.supportsRemoteDelete)
+        precondition(TempMailProvider.richmail.supportsRemoteDelete)
+        precondition(!TempMailProvider.mailporary.supportsRemoteDelete)
+        precondition(!TempMailProvider.mailporaryOutlook.supportsRemoteDelete)
+        precondition(!TempMailProvider.google.supportsRemoteDelete)
+
+        precondition(TempMailProvider.cloudflare.usesDomainsList)
+        precondition(TempMailProvider.richmail.usesDomainsList)
+        precondition(TempMailProvider.mailporary.usesDomainsList)
+        precondition(!TempMailProvider.mailporaryOutlook.usesDomainsList)
+        precondition(!TempMailProvider.google.usesDomainsList)
+
+        // 10. Mailporary username generation, Outlook pool address validation & message parsing
+        let mpUser = TempMailParser.generateMailporaryUsername()
+        precondition(mpUser.count == 10 && mpUser.allSatisfy { $0.isASCII && ($0.isLowercase || $0.isNumber) })
+
+        precondition(TempMailParser.parseMailporaryOutlookAddress(from: Data(#"{"email":"USER@outlook.com"}"#.utf8)) == "user@outlook.com")
+        precondition(TempMailParser.parseMailporaryOutlookAddress(from: Data(#"{"email":"Demo.User@Hotmail.com"}"#.utf8)) == "demo.user@hotmail.com")
+        precondition(TempMailParser.parseMailporaryOutlookAddress(from: Data(#"{"email":"outlook.com"}"#.utf8)) == nil)
+        precondition(TempMailParser.parseMailporaryOutlookAddress(from: Data(#"{"email":"bad@gmail.com"}"#.utf8)) == nil)
+
+        // Invalid payload shape (dict instead of array) returns nil so callers don't treat errors as empty inbox
+        precondition(TempMailParser.parseMailporaryMessages(from: Data(#"{"messages":[]}"#.utf8)) == nil)
+
+        let mpListJSON = Data("""
+        [
+          {"id": "old", "from": "a@test.io", "subject": "Old", "date": "2026-12-25T10:00:00Z"},
+          {"id": "new", "from": "b@test.io", "subject": "New", "date": "2026-12-26T10:00:00Z"}
+        ]
+        """.utf8)
+        let mpMsgs = TempMailParser.parseMailporaryMessages(from: mpListJSON)!
+        precondition(mpMsgs.count == 2)
+        precondition(mpMsgs[0].id == "new")
+        precondition(mpMsgs[1].id == "old")
+
+        let mpDetailNested = Data("""
+        {
+          "id": "new",
+          "subject": "Verification",
+          "body": {
+            "text": "Your verification code is 123456",
+            "html": "<a href=\\"https://example.test/verify?token=abc\\">Verify</a>"
+          }
+        }
+        """.utf8)
+        let mpParsedNested = TempMailParser.parseMailporaryDetail(from: mpDetailNested, fallback: mpMsgs[0])!
+        precondition(mpParsedNested.extractedOTP == "123456")
+        precondition(mpParsedNested.extractedVerificationLink?.absoluteString == "https://example.test/verify?token=abc")
+
+        let mpDetailString = Data(#"{"id":"old","body":"Simple string body 654321"}"#.utf8)
+        let mpParsedString = TempMailParser.parseMailporaryDetail(from: mpDetailString, fallback: mpMsgs[1])!
+        precondition(mpParsedString.extractedOTP == "654321")
+        precondition(mpParsedString.textContent == "Simple string body 654321")
+
+        // 11. Gmail alias helpers
+        let split = TempMailParser.splitGmailAddress("I.c.k.s+tag@Gmail.COM")!
+        precondition(split.local == "icks" && split.domain == "gmail.com")
+        precondition(TempMailParser.splitGmailAddress("not-an-email") == nil)
+
+        precondition(TempMailParser.dotVariant(local: "abcd", mask: 0b000) == "abcd")
+        precondition(TempMailParser.dotVariant(local: "abcd", mask: 0b101) == "a.bc.d")
+
+        let customAlias = TempMailParser.buildGmailAlias(baseEmail: "a.b.c+old@gmail.com", mode: .auto, customSuffix: " My_Tag! ")
+        precondition(customAlias == "abc+my_tag@gmail.com")
+
+        let plusAlias = TempMailParser.buildGmailAlias(baseEmail: "a.b.c@gmail.com", mode: .plus)!
+        precondition(plusAlias.contains("+") && plusAlias.hasSuffix("@gmail.com"))
+
+        let dotAlias = TempMailParser.buildGmailAlias(baseEmail: "abc@gmail.com", mode: .dot, used: ["abc@gmail.com", "a.bc@gmail.com"])!
+        precondition(!dotAlias.contains("+") && dotAlias != "abc@gmail.com" && dotAlias != "a.bc@gmail.com")
+
+        let bothAlias = TempMailParser.buildGmailAlias(baseEmail: "abcd@gmail.com", mode: .both)!
+        precondition(bothAlias.contains("+") && bothAlias.hasSuffix("@gmail.com"))
+
+        let autoAlias = TempMailParser.buildGmailAlias(baseEmail: "abcd@gmail.com", mode: .auto)!
+        precondition(autoAlias.hasSuffix("@gmail.com"))
+
+        // 12. IMAP SEARCH UID parsing
+        let searchResp = "* SEARCH 12 45 99\r\nA0003 OK SEARCH completed (Success)\r\n"
+        precondition(TempMailParser.parseIMAPSearchUIDs(from: searchResp) == ["12", "45", "99"])
+        precondition(TempMailParser.parseIMAPSearchUIDs(from: "* SEARCH\r\nA0003 OK\r\n").isEmpty)
+
+        // 13. RFC 2822 / MIME parsing (multipart, quoted-printable, base64, RFC 2047)
+        let htmlBase64 = Data("<p>Click <a href=\"https://verify.example.com/confirm?token=xyz999\">here</a></p>".utf8).base64EncodedString()
+        let rawMultipart = [
+            "From: \"Demo Team\" <noreply@example.com>",
+            "To: User Alias <a.b+tag@gmail.com>",
+            "Delivered-To: a.b+tag@gmail.com",
+            "Subject: =?UTF-8?B?S29kZSBWZXJpZmlrYXNp?=",
+            "Date: Fri, 26 Dec 2026 07:00:00 +0000",
+            "Content-Type: multipart/alternative; boundary=\"b1\"",
+            "",
+            "--b1",
+            "Content-Type: text/plain; charset=utf-8",
+            "Content-Transfer-Encoding: quoted-printable",
+            "",
+            "Kode OTP kamu adalah=20=\r\n847291.",
+            "--b1",
+            "Content-Type: text/html; charset=utf-8",
+            "Content-Transfer-Encoding: base64",
+            "",
+            htmlBase64,
+            "--b1--",
+        ].joined(separator: "\r\n")
+
+        let parsedEmail = TempMailParser.parseRawEmail(rawMultipart, id: "42")
+        precondition(parsedEmail.recipients.contains("a.b+tag@gmail.com"))
+        precondition(parsedEmail.message.subject == "Kode Verifikasi")
+        precondition(parsedEmail.message.extractedOTP == "847291")
+        precondition(parsedEmail.message.extractedVerificationLink?.absoluteString == "https://verify.example.com/confirm?token=xyz999")
+        precondition(parsedEmail.message.textContent.contains("847291"))
+
+        print("TempMail tests passed: URL normalization, Cloudflare, RichMail, Mailporary, Outlook Pool, Gmail Alias, IMAP & MIME parsing")
     }
 }

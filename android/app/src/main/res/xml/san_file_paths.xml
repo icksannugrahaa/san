@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <cache-path name="san_shelf" path="san_shelf/" />
+    <cache-path name="san_vpn" path="san_vpn/" />
 </paths>

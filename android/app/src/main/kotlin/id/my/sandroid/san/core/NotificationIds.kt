@@ -12,6 +12,7 @@ object NotificationIds {
     const val ONGOING_ID = 1
     const val STATUS_ID = 2
     const val APPROVAL_ID = 3
+    const val VPN_ID = 4
     private const val STATUS_TAG_PREFIX = "status:"
     private const val APPROVAL_TAG_PREFIX = "approval:"
 

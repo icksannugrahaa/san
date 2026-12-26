@@ -493,7 +493,18 @@
     "history_export": "匯出為文字",
     "history_export_header": "SAN · 最近的決定",
     "mute_agents": "將代理程式的通知靜音",
-    "mute_agents_hint": "將所選代理程式的完成、失敗及上限通知靜音。請求和問題一律會傳達。"
+    "mute_agents_hint": "將所選代理程式的完成、失敗及上限通知靜音。請求和問題一律會傳達。",
+    "translate_title": "翻譯",
+    "translate_to": "翻譯成",
+    "translate_input": "要翻譯的文字",
+    "translate_placeholder": "輸入或貼上文字…",
+    "translate_action": "翻譯",
+    "translate_result": "譯文",
+    "translate_empty": "譯文會顯示在這裡。",
+    "translate_busy": "正在翻譯…",
+    "translate_copy": "複製",
+    "translate_clear": "清除",
+    "translate_ref_empty": "輸入要翻譯的內容。"
   },
   "plurals": {
     "widget_n_waiting": {

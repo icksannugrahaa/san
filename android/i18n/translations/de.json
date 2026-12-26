@@ -493,7 +493,18 @@
     "history_export": "Als Text exportieren",
     "history_export_header": "SAN · letzte Entscheidungen",
     "mute_agents": "Benachrichtigungen eines Agenten stummschalten",
-    "mute_agents_hint": "Fertig-, Fehler- und Limitmeldungen der ausgewählten Agenten bleiben stumm. Anfragen und Fragen kommen immer an."
+    "mute_agents_hint": "Fertig-, Fehler- und Limitmeldungen der ausgewählten Agenten bleiben stumm. Anfragen und Fragen kommen immer an.",
+    "translate_title": "Übersetzen",
+    "translate_to": "Übersetzen nach",
+    "translate_input": "Zu übersetzender Text",
+    "translate_placeholder": "Text eingeben oder einfügen…",
+    "translate_action": "Übersetzen",
+    "translate_result": "Übersetzung",
+    "translate_empty": "Die Übersetzung erscheint hier.",
+    "translate_busy": "Wird übersetzt…",
+    "translate_copy": "Kopieren",
+    "translate_clear": "Löschen",
+    "translate_ref_empty": "Etwas zum Übersetzen eingeben."
   },
   "plurals": {
     "widget_n_waiting": {

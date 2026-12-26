@@ -301,6 +301,8 @@ struct HubHeroTheme {
         switch page {
         case .dictation:
             return .init(color: Color(hex: "#10B981"), cast: [m("#34D399", 74, 0.22), m("#22D3EE", 58, 0.64), m("#3B9EFF", 52, 0.92)])
+        case .translate:
+            return .init(color: Color(hex: "#818CF8"), cast: [m("#34D399", 70, 0.2), m("#818CF8", 56, 0.66, outfit: .roundGlasses), m("#22D3EE", 50, 0.94)])
         case .notes:
             return .init(color: Color(hex: "#38BDF8"), cast: [m("#34D399", 70, 0.16), m("#38BDF8", 58, 0.56, outfit: .roundGlasses), m("#818CF8", 52, 0.9)])
         case .insights:

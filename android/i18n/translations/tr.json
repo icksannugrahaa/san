@@ -493,7 +493,18 @@
     "history_export": "Metin olarak dışa aktar",
     "history_export_header": "SAN · son kararlar",
     "mute_agents": "Bir ajanın bildirimlerini sessize al",
-    "mute_agents_hint": "Seçtiğin ajanların tamamlanma, başarısızlık ve sınır bildirimleri sessiz kalır. İstekler ve sorular her zaman iletilir."
+    "mute_agents_hint": "Seçtiğin ajanların tamamlanma, başarısızlık ve sınır bildirimleri sessiz kalır. İstekler ve sorular her zaman iletilir.",
+    "translate_title": "Çevir",
+    "translate_to": "Şuna çevir",
+    "translate_input": "Çevrilecek metin",
+    "translate_placeholder": "Metni yazın veya yapıştırın…",
+    "translate_action": "Çevir",
+    "translate_result": "Çeviri",
+    "translate_empty": "Çeviri burada görünür.",
+    "translate_busy": "Çevriliyor…",
+    "translate_copy": "Kopyala",
+    "translate_clear": "Temizle",
+    "translate_ref_empty": "Çevirmek için bir şey yazın."
   },
   "plurals": {
     "widget_n_waiting": {

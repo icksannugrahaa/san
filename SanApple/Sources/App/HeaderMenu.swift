@@ -29,7 +29,9 @@ enum HeaderMenuItem: String, CaseIterable, Identifiable, Codable, Sendable {
     case totp
     case tempMail
     case devTools
+    case translate
     case passwords
+    case vpn
     case phone
     case launch
     case claudePlan
@@ -42,9 +44,9 @@ enum HeaderMenuItem: String, CaseIterable, Identifiable, Codable, Sendable {
 
     var defaultSide: HeaderMenuSide {
         switch self {
-        case .overview, .prompt, .systemMonitor, .cleanStorage, .clips, .totp, .tempMail, .devTools, .launch:
+        case .overview, .prompt, .systemMonitor, .cleanStorage, .clips, .totp, .tempMail, .devTools, .translate, .launch:
             return .left
-        case .passwords, .phone, .claudePlan, .upload, .settings, .sound, .enlarge:
+        case .passwords, .vpn, .phone, .claudePlan, .upload, .settings, .sound, .enlarge:
             return .right
         }
     }
@@ -59,7 +61,9 @@ enum HeaderMenuItem: String, CaseIterable, Identifiable, Codable, Sendable {
         case .totp: "2FA / TOTP"
         case .tempMail: "Temp Mail"
         case .devTools: "Dev Tools"
+        case .translate: "Translate"
         case .passwords: "Passwords"
+        case .vpn: "SAN VPN"
         case .phone: "Android Phone"
         case .launch: "Launch Session"
         case .claudePlan: "Claude / Codex"
@@ -80,7 +84,9 @@ enum HeaderMenuItem: String, CaseIterable, Identifiable, Codable, Sendable {
         case .totp: "Live 30s 2FA codes"
         case .tempMail: "Disposable inbox & OTP"
         case .devTools: "JSON, Timestamp & Color"
+        case .translate: "Text into any language"
         case .passwords: "Generator & Keychain vault"
+        case .vpn: "WARP & VPN Gate"
         case .phone: "Notifications & Screen mirror"
         case .launch: "New Claude Code session"
         case .claudePlan: "Usage plan pill"
@@ -101,7 +107,9 @@ enum HeaderMenuItem: String, CaseIterable, Identifiable, Codable, Sendable {
         case .totp: "lock.shield"
         case .tempMail: "envelope.badge"
         case .devTools: "wrench.and.screwdriver"
+        case .translate: "character.bubble"
         case .passwords: "key.fill"
+        case .vpn: "network.badge.shield.half.filled"
         case .phone: "iphone"
         case .launch: "terminal"
         case .claudePlan: "sparkles"
@@ -125,11 +133,13 @@ enum HeaderMenuItem: String, CaseIterable, Identifiable, Codable, Sendable {
         case .totp: return .totp
         case .tempMail: return .tempMail
         case .devTools: return .devTools
+        case .translate: return .translate
         case .passwords: return .passwords
+        case .vpn: return .vpn
         case .phone: return .phone
         case .launch: return .launch
         #else
-        case .systemMonitor, .cleanStorage, .clips, .totp, .tempMail, .devTools, .passwords, .phone, .launch: return nil
+        case .systemMonitor, .cleanStorage, .clips, .totp, .tempMail, .devTools, .translate, .passwords, .vpn, .phone, .launch: return nil
         #endif
         case .claudePlan, .sound, .enlarge: return nil
         }
@@ -146,7 +156,7 @@ enum HeaderMenuItem: String, CaseIterable, Identifiable, Codable, Sendable {
             #else
             return false
             #endif
-        case .cleanStorage, .clips, .totp, .tempMail, .devTools, .passwords, .phone, .launch:
+        case .cleanStorage, .clips, .totp, .tempMail, .devTools, .translate, .passwords, .vpn, .phone, .launch:
             #if !APPSTORE
             return true
             #else
@@ -218,9 +228,17 @@ enum HeaderMenuItem: String, CaseIterable, Identifiable, Codable, Sendable {
             #if !APPSTORE
             withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { state.view = .devTools }
             #endif
+        case .translate:
+            #if !APPSTORE
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { state.view = .translate }
+            #endif
         case .passwords:
             #if !APPSTORE
             withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { state.view = .passwords }
+            #endif
+        case .vpn:
+            #if !APPSTORE
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { state.view = .vpn }
             #endif
         case .phone:
             #if !APPSTORE
@@ -239,7 +257,7 @@ enum HeaderMenuItem: String, CaseIterable, Identifiable, Codable, Sendable {
         case .sound:
             state.soundEnabled.toggle()
         case .enlarge:
-            state.islandEnlarged.toggle()
+            state.toggleIslandSize()
         }
     }
 }
@@ -338,9 +356,9 @@ final class HeaderMenuStore: ObservableObject {
     /// Computes exact notch-safe header placement so 0 icons ever collide with the
     /// physical MacBook camera dead-zone. Excess pinned items automatically route
     /// to `overflow` (rendered in the Below-Camera Overflow Rail).
-    func splitForHeader(islandWidth: CGFloat, notchWidth: CGFloat, avoidsNotch: Bool, heldOpen: Bool, state: AppState) -> NotchSafeSplit {
-        let leftAll = pinnedItems(on: .left, state: state)
-        let rightAll = pinnedItems(on: .right, state: state)
+    func splitForHeader(islandWidth: CGFloat, notchWidth: CGFloat, avoidsNotch: Bool, heldOpen: Bool, view: IslandView, state: AppState) -> NotchSafeSplit {
+        let leftAll = pinnedItems(on: .left, state: state).filter { $0 != .enlarge || view.supportsEnlargedSize }
+        let rightAll = pinnedItems(on: .right, state: state).filter { $0 != .enlarge || view.supportsEnlargedSize }
 
         if avoidsNotch {
             // Leave a generous 24pt safety buffer around the physical camera notch.
@@ -407,8 +425,8 @@ final class HeaderMenuStore: ObservableObject {
         }
     }
 
-    func hasHeaderOverflow(islandWidth: CGFloat, notchWidth: CGFloat, avoidsNotch: Bool, heldOpen: Bool, state: AppState) -> Bool {
-        !splitForHeader(islandWidth: islandWidth, notchWidth: notchWidth, avoidsNotch: avoidsNotch, heldOpen: heldOpen, state: state).overflow.isEmpty
+    func hasHeaderOverflow(islandWidth: CGFloat, notchWidth: CGFloat, avoidsNotch: Bool, heldOpen: Bool, view: IslandView, state: AppState) -> Bool {
+        !splitForHeader(islandWidth: islandWidth, notchWidth: notchWidth, avoidsNotch: avoidsNotch, heldOpen: heldOpen, view: view, state: state).overflow.isEmpty
     }
 
     private func save() {
@@ -435,7 +453,7 @@ struct MainMenuIslandView: View {
         let pinnedCount = HeaderMenuItem.allCases.filter { $0.isAvailable(in: state) && menu.isPinned($0) }.count
         let avoidsNotch = state.hasNotch && state.islandPlacement == .notch
         let currentW = islandSize(mode: .expanded, view: state.view, nw: state.notchWidth, nh: state.notchHeight).0
-        let split = menu.splitForHeader(islandWidth: currentW, notchWidth: state.notchWidth, avoidsNotch: avoidsNotch, heldOpen: false, state: state)
+        let split = menu.splitForHeader(islandWidth: currentW, notchWidth: state.notchWidth, avoidsNotch: avoidsNotch, heldOpen: false, view: state.view, state: state)
 
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {

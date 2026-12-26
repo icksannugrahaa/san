@@ -493,7 +493,18 @@
     "history_export": "テキストとして書き出す",
     "history_export_header": "SAN · 最近の判断",
     "mute_agents": "エージェントの通知をミュート",
-    "mute_agents_hint": "選択したエージェントの完了、失敗、上限到達の通知をミュートします。リクエストと質問は常に届きます。"
+    "mute_agents_hint": "選択したエージェントの完了、失敗、上限到達の通知をミュートします。リクエストと質問は常に届きます。",
+    "translate_title": "翻訳",
+    "translate_to": "翻訳先",
+    "translate_input": "翻訳するテキスト",
+    "translate_placeholder": "テキストを入力または貼り付け…",
+    "translate_action": "翻訳",
+    "translate_result": "翻訳結果",
+    "translate_empty": "翻訳がここに表示されます。",
+    "translate_busy": "翻訳中…",
+    "translate_copy": "コピー",
+    "translate_clear": "クリア",
+    "translate_ref_empty": "翻訳する内容を入力してください。"
   },
   "plurals": {
     "widget_n_waiting": {

@@ -7,6 +7,7 @@ import { t } from "../../i18n/i18n";
 import { onEvent } from "../../core/bridge";
 import { FlowBridge, flowKeyId, type Edge, type FlowKey, type ModelsStatus } from "../../core/flow";
 import { comboFromKeys } from "../keys";
+import { languageName } from "../languages";
 import type { HubContext } from "../shell";
 import { pageSave } from "../save";
 import { anchor, button, card, divider, keyKeycap, keycap, keyLabel, label, number, row, segmented, select, toggle } from "../ui";
@@ -141,6 +142,21 @@ export async function flowSettingsPage(page: HTMLElement, ctx: HubContext) {
   page.append(anchor("flow.recognition", card(
     row(t("Parakeet, on your computer"), t("The most accurate, offline, 25 languages. Downloaded once (about {0} MB).", { 0: number(status.models.downloadMb) }), modelsControl(ctx)),
     h("div", { class: "hub-note", text: t("Your voice never leaves this computer: Parakeet turns it into text here, and the recording is dropped as soon as it is pasted.") }),
+  )));
+
+  // ── AI ──
+  page.append(label(t("Prompt and translation")));
+  const translateLanguages: [string, string][] = [
+    ["", t("As spoken")],
+    ...(status.languages ?? []).map((l): [string, string] => [l.code, languageName(l.code, l.name)]),
+  ];
+  page.append(anchor("flow.ai", card(
+    row(t("Clean up with Claude"), t("Removes the “um”, the repeats and the corrections you made while speaking, and fixes the punctuation."), toggle(prefs.cleanup, (on) => void ctx.setPrefs((p) => (p.cleanup = on)))),
+    divider(),
+    row(t("Prompt mode"), t("Say your idea any old way: it's pasted as a clear prompt (goal, context, steps, constraints, done when), ready for Claude Code, Cursor or ChatGPT."), toggle(prefs.promptMode, (on) => void ctx.setPrefs((p) => (p.promptMode = on)))),
+    divider(),
+    row(t("Translate into"), t("Speak in any language: your words are pasted in the one you pick."), select(translateLanguages, prefs.translateTo, (code) => void ctx.setPrefs((p) => (p.translateTo = code)))),
+    h("div", { class: "hub-note", text: t("Both use Claude, on your Claude plan through Claude Code or with your own key: only the words go to Anthropic, never your voice, which stays on your Mac. If Claude doesn't answer in time, the words are pasted as heard. Through Claude Code it takes a little longer than with a key.") }),
   )));
 
   // ── Notetaker ──

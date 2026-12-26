@@ -51,6 +51,12 @@ android {
         }
     }
     buildFeatures { compose = true }
+    packaging {
+        jniLibs {
+            // Extracts optional libmihomo.so into nativeLibraryDir so Android allows executing it.
+            useLegacyPackaging = true
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

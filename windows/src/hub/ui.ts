@@ -130,6 +130,15 @@ export function select<T extends string>(options: [T, string][], value: T, onCha
   return el;
 }
 
+/** A select whose options read differently: the value stays `id`, the option shows `text(id)`. */
+export function selectDisplay(ids: string[], value: string, text: (id: string) => string, onChange: (v: string) => void): HTMLSelectElement {
+  const el = h("select", { class: "hub-select" }) as HTMLSelectElement;
+  for (const id of ids) el.append(h("option", { value: id, text: text(id) }));
+  el.value = value;
+  el.addEventListener("change", () => onChange(el.value));
+  return el;
+}
+
 /** One key of a shortcut, as it is printed on the keyboard. */
 export function codeLabel(code: string, platform: "windows" | "linux" = "windows"): string {
   if (code.startsWith("Control")) return "Ctrl";

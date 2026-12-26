@@ -495,6 +495,17 @@
     <string name="history_export_header">SAN · การตัดสินใจล่าสุด</string>
     <string name="mute_agents">ปิดเสียงแจ้งเตือนของเอเจนต์</string>
     <string name="mute_agents_hint">ปิดเสียงแจ้งเตือนเมื่องานเสร็จ ล้มเหลว หรือถึงขีดจำกัดสำหรับเอเจนต์ที่คุณเลือก คำขอและคำถามยังคงส่งถึงคุณเสมอ</string>
+    <string name="translate_title">แปล</string>
+    <string name="translate_to">แปลเป็น</string>
+    <string name="translate_input">ข้อความที่จะแปล</string>
+    <string name="translate_placeholder">พิมพ์หรือวางข้อความ…</string>
+    <string name="translate_action">แปล</string>
+    <string name="translate_result">คำแปล</string>
+    <string name="translate_empty">คำแปลจะปรากฏที่นี่</string>
+    <string name="translate_busy">กำลังแปล…</string>
+    <string name="translate_copy">คัดลอก</string>
+    <string name="translate_clear">ล้าง</string>
+    <string name="translate_ref_empty">พิมพ์สิ่งที่ต้องการแปล</string>
     <plurals name="widget_n_waiting">
         <item quantity="other">รออยู่ %1$d รายการ</item>
     </plurals>

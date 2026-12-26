@@ -1,5 +1,6 @@
 #if !APPSTORE
 import Foundation
+import Network
 import SwiftUI
 
 enum TempMailError: LocalizedError {
@@ -7,6 +8,10 @@ enum TempMailError: LocalizedError {
     case invalidBaseURL
     case noDomainsAvailable
     case invalidUsername
+    case missingGmailCredentials
+    case invalidGmailAddress
+    case imapError(String)
+    case unsupportedOperation(String)
     case httpStatus(Int, String?)
     case unexpectedResponse
 
@@ -20,9 +25,17 @@ enum TempMailError: LocalizedError {
             return "No domains available from provider."
         case .invalidUsername:
             return "Invalid username. Use letters, numbers, dots, underscores, or hyphens."
+        case .missingGmailCredentials:
+            return "Gmail address & App Password not configured. Set them in Setup."
+        case .invalidGmailAddress:
+            return "Invalid Gmail address."
+        case let .imapError(detail):
+            return "Gmail IMAP: \(detail)"
+        case let .unsupportedOperation(detail):
+            return detail
         case let .httpStatus(code, detail):
             if code == 401 || code == 403 {
-                return "Access denied (HTTP \(code)). Check your API Key in Setup."
+                return "Access denied (HTTP \(code)). Check your API Key or session in Setup."
             }
             if let detail, !detail.isEmpty {
                 return "HTTP \(code): \(detail)"
@@ -34,7 +47,523 @@ enum TempMailError: LocalizedError {
     }
 }
 
-/// Stateless HTTP client for Cloudflare Worker (`vwh/temp-mail`) and RichMail.
+// MARK: - Mailporary Ephemeral Browser Session Manager
+
+/// Maintains in-memory `edge_sid` cookie sessions per base URL (never persisted to disk or logged).
+actor MailporarySessionManager {
+    static let shared = MailporarySessionManager()
+
+    private static let browserUserAgent =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36"
+    private static let navAccept =
+        "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8"
+
+    private var sessions: [String: URLSession] = [:]
+
+    private func bootstrap(base: String, timeout: TimeInterval) async throws -> URLSession {
+        let config = URLSessionConfiguration.ephemeral
+        config.httpCookieAcceptPolicy = .always
+        config.httpShouldSetCookies = true
+        config.httpCookieStorage = HTTPCookieStorage()
+        let session = URLSession(configuration: config)
+
+        guard let navURL = URL(string: "\(base)/id") else {
+            throw TempMailError.invalidBaseURL
+        }
+        var req = URLRequest(url: navURL, timeoutInterval: timeout)
+        req.httpMethod = "GET"
+        req.setValue(Self.browserUserAgent, forHTTPHeaderField: "User-Agent")
+        req.setValue(Self.navAccept, forHTTPHeaderField: "Accept")
+        req.setValue("en-US,en;q=0.9", forHTTPHeaderField: "Accept-Language")
+
+        let (_, response) = try await session.data(for: req)
+        if let http = response as? HTTPURLResponse, !(200...399).contains(http.statusCode) {
+            throw TempMailError.httpStatus(http.statusCode, "Failed to initialize Mailporary session")
+        }
+        sessions[base] = session
+        return session
+    }
+
+    func verifySession(baseURL: String, timeout: TimeInterval = 15) async throws {
+        guard let base = TempMailParser.normalizeBaseURL(baseURL) else {
+            throw TempMailError.invalidBaseURL
+        }
+        _ = try await bootstrap(base: base, timeout: timeout)
+    }
+
+    func request(
+        path: String,
+        queryItems: [URLQueryItem]? = nil,
+        method: String = "GET",
+        baseURL: String,
+        timeout: TimeInterval = 15
+    ) async throws -> Data {
+        guard let base = TempMailParser.normalizeBaseURL(baseURL) else {
+            throw TempMailError.invalidBaseURL
+        }
+
+        let session: URLSession
+        if let existing = sessions[base] {
+            session = existing
+        } else {
+            session = try await bootstrap(base: base, timeout: timeout)
+        }
+
+        var comps = URLComponents(string: base + path)
+        if let queryItems, !queryItems.isEmpty {
+            comps?.queryItems = queryItems
+        }
+        guard let url = comps?.url else {
+            throw TempMailError.invalidBaseURL
+        }
+
+        func makeAPIRequest() -> URLRequest {
+            var req = URLRequest(url: url, timeoutInterval: timeout)
+            req.httpMethod = method
+            req.setValue("application/json", forHTTPHeaderField: "Accept")
+            req.setValue("mailporary", forHTTPHeaderField: "X-Requested-With")
+            req.setValue("\(base)/id", forHTTPHeaderField: "Referer")
+            req.setValue(base, forHTTPHeaderField: "Origin")
+            req.setValue(Self.browserUserAgent, forHTTPHeaderField: "User-Agent")
+            if method == "POST" {
+                req.httpBody = Data()
+            }
+            return req
+        }
+
+        var (data, response) = try await session.data(for: makeAPIRequest())
+        if let http = response as? HTTPURLResponse, http.statusCode == 403 {
+            // edge_sid expires after ~1 hour; re-bootstrap once and retry.
+            sessions.removeValue(forKey: base)
+            let freshSession = try await bootstrap(base: base, timeout: timeout)
+            (data, response) = try await freshSession.data(for: makeAPIRequest())
+        }
+
+        guard let http = response as? HTTPURLResponse else {
+            throw TempMailError.unexpectedResponse
+        }
+        guard (200...299).contains(http.statusCode) else {
+            var detail: String? = nil
+            if let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                detail = (dict["error"] as? String) ?? (dict["message"] as? String)
+            }
+            throw TempMailError.httpStatus(http.statusCode, detail)
+        }
+        return data
+    }
+}
+
+// MARK: - Gmail IMAP TLS Client
+
+enum GmailIMAPClient {
+    private static func escapeQuoted(_ value: String) -> String {
+        value
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
+    }
+
+    private static func cleanPassword(_ value: String) -> String {
+        value.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    static func testConnection(email: String, appPassword: String) async throws {
+        let acct = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        let pass = cleanPassword(appPassword)
+        guard TempMailParser.splitGmailAddress(acct) != nil else {
+            throw TempMailError.invalidGmailAddress
+        }
+        guard !pass.isEmpty else {
+            throw TempMailError.missingGmailCredentials
+        }
+
+        let session = IMAPSession(host: TempMailDefaults.gmailIMAPHost, port: TempMailDefaults.gmailIMAPPort)
+        defer { session.close() }
+        try await session.connect()
+        try await session.command(#"LOGIN "\#(escapeQuoted(acct))" "\#(escapeQuoted(pass))""#)
+        try await session.command("EXAMINE INBOX")
+        _ = try? await session.command("LOGOUT")
+    }
+
+    static func fetchMessages(
+        targetAddress: String,
+        email: String,
+        appPassword: String
+    ) async throws -> [TempMailMessage] {
+        let acct = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        let pass = cleanPassword(appPassword)
+        let target = targetAddress.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard TempMailParser.splitGmailAddress(acct) != nil else {
+            throw TempMailError.invalidGmailAddress
+        }
+        guard !pass.isEmpty else {
+            throw TempMailError.missingGmailCredentials
+        }
+
+        let session = IMAPSession(host: TempMailDefaults.gmailIMAPHost, port: TempMailDefaults.gmailIMAPPort)
+        defer { session.close() }
+        try await session.connect()
+        try await session.command(#"LOGIN "\#(escapeQuoted(acct))" "\#(escapeQuoted(pass))""#)
+        try await session.command("EXAMINE INBOX")
+
+        let searchResp = try await session.command(#"UID SEARCH TO "\#(escapeQuoted(target))""#)
+        let searchText = String(data: searchResp.rawData, encoding: .utf8) ?? ""
+        let allUIDs = TempMailParser.parseIMAPSearchUIDs(from: searchText)
+        let newestUIDs = Array(allUIDs.suffix(20))
+        guard !newestUIDs.isEmpty else {
+            _ = try? await session.command("LOGOUT")
+            return []
+        }
+
+        let uidSet = newestUIDs.joined(separator: ",")
+        let fetchResp = try await session.command(
+            "UID FETCH \(uidSet) (UID BODY.PEEK[HEADER.FIELDS (FROM TO CC DELIVERED-TO X-ORIGINAL-TO SUBJECT DATE)])"
+        )
+        _ = try? await session.command("LOGOUT")
+
+        let blocks = extractFetchLiterals(from: fetchResp.rawData)
+        var results: [TempMailMessage] = []
+        for (uid, payload) in blocks {
+            let raw = String(data: payload, encoding: .utf8)
+                ?? String(data: payload, encoding: .isoLatin1)
+                ?? ""
+            let parsed = TempMailParser.parseRawEmail(raw, id: uid)
+            if !parsed.recipients.isEmpty && !parsed.recipients.contains(target) {
+                continue
+            }
+            results.append(parsed.message)
+        }
+        return results.sorted { a, b in
+            switch (a.receivedAt, b.receivedAt) {
+            case let (da?, db?):
+                if da != db { return da > db }
+                return (Int64(a.id) ?? 0) > (Int64(b.id) ?? 0)
+            case (_?, nil):
+                return true
+            case (nil, _?):
+                return false
+            case (nil, nil):
+                return (Int64(a.id) ?? 0) > (Int64(b.id) ?? 0)
+            }
+        }
+    }
+
+    static func fetchMessageDetail(
+        message: TempMailMessage,
+        email: String,
+        appPassword: String
+    ) async throws -> TempMailMessage {
+        let acct = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        let pass = cleanPassword(appPassword)
+        let uid = message.id.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !uid.isEmpty, uid.allSatisfy(\.isNumber) else {
+            throw TempMailError.imapError("Invalid message UID.")
+        }
+        guard TempMailParser.splitGmailAddress(acct) != nil else {
+            throw TempMailError.invalidGmailAddress
+        }
+        guard !pass.isEmpty else {
+            throw TempMailError.missingGmailCredentials
+        }
+
+        let session = IMAPSession(host: TempMailDefaults.gmailIMAPHost, port: TempMailDefaults.gmailIMAPPort)
+        defer { session.close() }
+        try await session.connect()
+        try await session.command(#"LOGIN "\#(escapeQuoted(acct))" "\#(escapeQuoted(pass))""#)
+        try await session.command("EXAMINE INBOX")
+        let fetchResp = try await session.command("UID FETCH \(uid) (UID BODY.PEEK[])")
+        _ = try? await session.command("LOGOUT")
+
+        let blocks = extractFetchLiterals(from: fetchResp.rawData)
+        guard let payload = blocks.first(where: { $0.uid == uid })?.data ?? blocks.first?.data else {
+            throw TempMailError.imapError("Message body not found.")
+        }
+        let raw = String(data: payload, encoding: .utf8)
+            ?? String(data: payload, encoding: .isoLatin1)
+            ?? ""
+        return TempMailParser.parseRawEmail(raw, id: uid, fallback: message).message
+    }
+
+    /// Parses IMAP untagged FETCH responses containing literal payloads (`{N}\r\n<N bytes>`).
+    private static func extractFetchLiterals(from data: Data) -> [(uid: String, data: Data)] {
+        let bytes = [UInt8](data)
+        var results: [(uid: String, data: Data)] = []
+        var i = 0
+        var currentUID: String? = nil
+
+        func readLine(from start: Int) -> (line: String, nextIndex: Int)? {
+            var idx = start
+            while idx < bytes.count {
+                if bytes[idx] == 0x0A {
+                    let end = (idx > start && bytes[idx - 1] == 0x0D) ? idx - 1 : idx
+                    let slice = Data(bytes[start..<end])
+                    let str = String(data: slice, encoding: .utf8) ?? String(data: slice, encoding: .isoLatin1) ?? ""
+                    return (str, idx + 1)
+                }
+                idx += 1
+            }
+            return nil
+        }
+
+        while i < bytes.count {
+            guard let (line, nextIdx) = readLine(from: i) else { break }
+            i = nextIdx
+
+            if line.hasPrefix("* "), line.uppercased().contains("FETCH") {
+                if let uidRange = line.range(of: #"\bUID\s+(\d+)"#, options: [.regularExpression, .caseInsensitive]) {
+                    let sub = String(line[uidRange])
+                    let digits = sub.filter(\.isNumber)
+                    if !digits.isEmpty { currentUID = digits }
+                } else if let seqRange = line.range(of: #"^\*\s+(\d+)\s+FETCH"#, options: [.regularExpression, .caseInsensitive]) {
+                    let sub = String(line[seqRange])
+                    let digits = sub.filter(\.isNumber)
+                    if !digits.isEmpty { currentUID = digits }
+                }
+            }
+
+            if let literalRange = line.range(of: #"\{(\d+)\}$"#, options: .regularExpression) {
+                let lenStr = line[literalRange].filter(\.isNumber)
+                if let length = Int(lenStr), i + length <= bytes.count {
+                    let payload = Data(bytes[i..<(i + length)])
+                    i += length
+                    if let uid = currentUID {
+                        results.append((uid, payload))
+                    } else {
+                        results.append((String(results.count + 1), payload))
+                    }
+                    // Consume trailing line of this FETCH response so we don't misread closing paren
+                    if let (tail, afterTail) = readLine(from: i) {
+                        i = afterTail
+                        if tail.contains(")") {
+                            currentUID = nil
+                        }
+                    }
+                }
+            }
+        }
+        return results
+    }
+
+    private struct CommandResponse: Sendable {
+        let rawData: Data
+        let statusLine: String
+    }
+
+    private final class IMAPSession: @unchecked Sendable {
+        private let connection: NWConnection
+        private let queue = DispatchQueue(label: "id.my.sandroid.san.tempmail.imap")
+        private let lock = NSLock()
+        private var buffer = Data()
+        private var tagCounter = 0
+        private var closed = false
+
+        init(host: String, port: UInt16) {
+            let nwPort = NWEndpoint.Port(rawValue: port) ?? 993
+            self.connection = NWConnection(host: .init(host), port: nwPort, using: .tls)
+        }
+
+        func connect(timeoutSeconds: Double = 15) async throws {
+            try await withTimeout(seconds: timeoutSeconds) {
+                try await self.waitUntilReady()
+            }
+            // Wait for server greeting (* OK ...)
+            _ = try await withTimeout(seconds: timeoutSeconds) {
+                try await self.readUntilGreeting()
+            }
+        }
+
+        @discardableResult
+        func command(_ cmd: String, timeoutSeconds: Double = 15) async throws -> CommandResponse {
+            tagCounter += 1
+            let tag = String(format: "A%04d", tagCounter)
+            let wire = "\(tag) \(cmd)\r\n"
+            let resp = try await withTimeout(seconds: timeoutSeconds) {
+                try await self.send(Data(wire.utf8))
+                return try await self.readUntilTagged(tag: tag)
+            }
+            let upper = resp.statusLine.uppercased()
+            guard upper.hasPrefix("\(tag) OK") else {
+                let detail = resp.statusLine.dropFirst(tag.count).trimmingCharacters(in: .whitespaces)
+                throw TempMailError.imapError(detail.isEmpty ? "Command failed" : detail)
+            }
+            return resp
+        }
+
+        func close() {
+            lock.lock()
+            let already = closed
+            closed = true
+            lock.unlock()
+            if !already {
+                connection.cancel()
+            }
+        }
+
+        private func withTimeout<T: Sendable>(
+            seconds: Double,
+            operation: @escaping @Sendable () async throws -> T
+        ) async throws -> T {
+            try await withThrowingTaskGroup(of: T.self) { group in
+                group.addTask {
+                    try await operation()
+                }
+                group.addTask {
+                    try await Task.sleep(for: .seconds(seconds))
+                    throw TempMailError.imapError("Connection timed out.")
+                }
+                defer { group.cancelAll() }
+                guard let value = try await group.next() else {
+                    throw TempMailError.imapError("Connection failed.")
+                }
+                return value
+            }
+        }
+
+        private func waitUntilReady() async throws {
+            final class ResumeGuard: @unchecked Sendable {
+                private let lock = NSLock()
+                private var resumed = false
+                func claim() -> Bool {
+                    lock.lock()
+                    defer { lock.unlock() }
+                    if resumed { return false }
+                    resumed = true
+                    return true
+                }
+            }
+            let guardObj = ResumeGuard()
+            try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
+                connection.stateUpdateHandler = { state in
+                    switch state {
+                    case .ready:
+                        if guardObj.claim() { cont.resume() }
+                    case let .failed(err):
+                        if guardObj.claim() { cont.resume(throwing: TempMailError.imapError(err.localizedDescription)) }
+                    case .cancelled:
+                        if guardObj.claim() { cont.resume(throwing: TempMailError.imapError("Connection cancelled.")) }
+                    default:
+                        break
+                    }
+                }
+                connection.start(queue: queue)
+            }
+        }
+
+        private func send(_ data: Data) async throws {
+            try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
+                connection.send(content: data, completion: .contentProcessed { err in
+                    if let err {
+                        cont.resume(throwing: TempMailError.imapError(err.localizedDescription))
+                    } else {
+                        cont.resume()
+                    }
+                })
+            }
+        }
+
+        private func appendBuffer(_ chunk: Data) {
+            lock.withLock {
+                buffer.append(chunk)
+            }
+        }
+
+        private func popGreetingLine() -> Data? {
+            lock.withLock {
+                guard let nl = buffer.firstIndex(of: 0x0A) else { return nil }
+                let lineEnd = buffer.index(after: nl)
+                let line = Data(buffer[buffer.startIndex..<lineEnd])
+                buffer.removeSubrange(buffer.startIndex..<lineEnd)
+                return line
+            }
+        }
+
+        private func receiveMore() async throws {
+            let chunk: Data = try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Data, Error>) in
+                connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { content, _, isComplete, error in
+                    if let error {
+                        cont.resume(throwing: TempMailError.imapError(error.localizedDescription))
+                    } else if let content, !content.isEmpty {
+                        cont.resume(returning: content)
+                    } else if isComplete {
+                        cont.resume(throwing: TempMailError.imapError("Server closed connection."))
+                    } else {
+                        cont.resume(returning: Data())
+                    }
+                }
+            }
+            appendBuffer(chunk)
+        }
+
+        private func readUntilGreeting() async throws -> Data {
+            while true {
+                if let line = popGreetingLine() {
+                    let text = String(data: line, encoding: .utf8) ?? ""
+                    if text.uppercased().hasPrefix("* OK") || text.uppercased().hasPrefix("* PREAUTH") {
+                        return line
+                    }
+                    if text.uppercased().hasPrefix("* BYE") {
+                        throw TempMailError.imapError("Server rejected connection.")
+                    }
+                    continue
+                }
+                try await receiveMore()
+            }
+        }
+
+        private func readUntilTagged(tag: String) async throws -> CommandResponse {
+            var collected = Data()
+            while true {
+                if let resp = try consumeTagged(tag: tag, into: &collected) {
+                    return resp
+                }
+                try await receiveMore()
+            }
+        }
+
+        private func consumeTagged(tag: String, into collected: inout Data) throws -> CommandResponse? {
+            let tagPrefix = "\(tag) "
+            while true {
+                lock.lock()
+                guard let nl = buffer.firstIndex(of: 0x0A) else {
+                    lock.unlock()
+                    return nil
+                }
+                let lineEnd = buffer.index(after: nl)
+                let lineSlice = Data(buffer[buffer.startIndex..<lineEnd])
+                let lineStr = (String(data: lineSlice, encoding: .utf8) ?? String(data: lineSlice, encoding: .isoLatin1) ?? "")
+                    .trimmingCharacters(in: .newlines)
+                let stripped = lineStr.hasSuffix("\r") ? String(lineStr.dropLast()) : lineStr
+
+                // If line ends with a literal byte count `{N}`, ensure all N bytes have arrived before consuming
+                if let litRange = stripped.range(of: #"\{(\d+)\}$"#, options: .regularExpression) {
+                    let lenStr = stripped[litRange].filter(\.isNumber)
+                    if let literalLen = Int(lenStr) {
+                        let remainingCount = buffer.distance(from: lineEnd, to: buffer.endIndex)
+                        if remainingCount < literalLen {
+                            lock.unlock()
+                            return nil
+                        }
+                        let litEnd = buffer.index(lineEnd, offsetBy: literalLen)
+                        let block = Data(buffer[buffer.startIndex..<litEnd])
+                        buffer.removeSubrange(buffer.startIndex..<litEnd)
+                        lock.unlock()
+                        collected.append(block)
+                        continue
+                    }
+                }
+
+                buffer.removeSubrange(buffer.startIndex..<lineEnd)
+                lock.unlock()
+                collected.append(lineSlice)
+
+                if stripped.hasPrefix(tagPrefix) {
+                    return CommandResponse(rawData: collected, statusLine: stripped)
+                }
+            }
+        }
+    }
+}
+
+/// Stateless HTTP client for Cloudflare Worker (`vwh/temp-mail`) and RichMail, plus Mailporary and Gmail IMAP adapters.
 enum TempMailClient {
     private static let userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0) SAN-TempMail/1.0"
 
@@ -78,6 +607,14 @@ enum TempMailClient {
     }
 
     static func fetchDomains(provider: TempMailProvider, baseURL: String, apiKey: String?) async throws -> [String] {
+        switch provider {
+        case .mailporary:
+            return TempMailDefaults.mailporaryDomains
+        case .mailporaryOutlook, .google:
+            return []
+        case .cloudflare, .richmail:
+            break
+        }
         guard let normalized = TempMailParser.normalizeBaseURL(baseURL) else {
             throw baseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 ? TempMailError.missingBaseURL
@@ -89,6 +626,28 @@ enum TempMailClient {
         let req = try makeRequest(url: url, apiKey: provider == .cloudflare ? apiKey : nil, timeout: timeout)
         let data = try await perform(req)
         return TempMailParser.parseDomains(from: data, provider: provider)
+    }
+
+    static func generateMailporaryOutlookAddress(baseURL: String, existing: Set<String>) async throws -> String {
+        guard let normalized = TempMailParser.normalizeBaseURL(baseURL) else {
+            throw TempMailError.invalidBaseURL
+        }
+        let used = Set(existing.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() })
+        for _ in 0..<5 {
+            let data = try await MailporarySessionManager.shared.request(
+                path: "/api/mail/address",
+                method: "POST",
+                baseURL: normalized,
+                timeout: 15
+            )
+            guard let addr = TempMailParser.parseMailporaryOutlookAddress(from: data) else {
+                throw TempMailError.unexpectedResponse
+            }
+            if !used.contains(addr) {
+                return addr
+            }
+        }
+        throw TempMailError.unexpectedResponse
     }
 
     static func generateRichMailAddress(baseURL: String, domain: String?, customUsername: String?) async throws -> String {
@@ -126,14 +685,16 @@ enum TempMailClient {
         address: String,
         provider: TempMailProvider,
         baseURL: String,
-        apiKey: String?
+        apiKey: String?,
+        gmailEmail: String? = nil,
+        gmailAppPassword: String? = nil
     ) async throws -> [TempMailMessage] {
-        guard let normalized = TempMailParser.normalizeBaseURL(baseURL) else {
-            throw TempMailError.invalidBaseURL
-        }
         let cleanAddr = address.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         switch provider {
         case .cloudflare:
+            guard let normalized = TempMailParser.normalizeBaseURL(baseURL) else {
+                throw TempMailError.invalidBaseURL
+            }
             let encoded = cleanAddr.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? cleanAddr
             guard let url = URL(string: "\(normalized)/emails/\(encoded)") else { throw TempMailError.invalidBaseURL }
             let req = try makeRequest(url: url, apiKey: apiKey, timeout: 15)
@@ -141,12 +702,40 @@ enum TempMailClient {
             return TempMailParser.parseCloudflareMessages(from: data, targetAddress: cleanAddr)
 
         case .richmail:
+            guard let normalized = TempMailParser.normalizeBaseURL(baseURL) else {
+                throw TempMailError.invalidBaseURL
+            }
             var comps = URLComponents(string: normalized + "/api/emails")
             comps?.queryItems = [URLQueryItem(name: "address", value: cleanAddr)]
             guard let url = comps?.url else { throw TempMailError.invalidBaseURL }
             let req = try makeRequest(url: url, timeout: 30)
             let data = try await perform(req)
             return TempMailParser.parseRichMailMessages(from: data)
+
+        case .mailporary, .mailporaryOutlook:
+            guard let normalized = TempMailParser.normalizeBaseURL(baseURL) else {
+                throw TempMailError.invalidBaseURL
+            }
+            let data = try await MailporarySessionManager.shared.request(
+                path: "/api/mail/messages",
+                queryItems: [URLQueryItem(name: "email", value: cleanAddr)],
+                baseURL: normalized,
+                timeout: 15
+            )
+            guard let parsed = TempMailParser.parseMailporaryMessages(from: data) else {
+                throw TempMailError.unexpectedResponse
+            }
+            return parsed
+
+        case .google:
+            guard let gmailEmail, !gmailEmail.isEmpty, let gmailAppPassword, !gmailAppPassword.isEmpty else {
+                throw TempMailError.missingGmailCredentials
+            }
+            return try await GmailIMAPClient.fetchMessages(
+                targetAddress: cleanAddr,
+                email: gmailEmail,
+                appPassword: gmailAppPassword
+            )
         }
     }
 
@@ -154,24 +743,56 @@ enum TempMailClient {
         message: TempMailMessage,
         provider: TempMailProvider,
         baseURL: String,
-        apiKey: String?
+        apiKey: String?,
+        targetAddress: String? = nil,
+        gmailEmail: String? = nil,
+        gmailAppPassword: String? = nil
     ) async throws -> TempMailMessage {
-        guard let normalized = TempMailParser.normalizeBaseURL(baseURL) else {
-            throw TempMailError.invalidBaseURL
-        }
         let encodedId = message.id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? message.id
         switch provider {
         case .cloudflare:
+            guard let normalized = TempMailParser.normalizeBaseURL(baseURL) else {
+                throw TempMailError.invalidBaseURL
+            }
             guard let url = URL(string: "\(normalized)/inbox/\(encodedId)") else { throw TempMailError.invalidBaseURL }
             let req = try makeRequest(url: url, apiKey: apiKey, timeout: 15)
             let data = try await perform(req)
             return TempMailParser.parseCloudflareDetail(from: data, fallback: message) ?? message
 
         case .richmail:
+            guard let normalized = TempMailParser.normalizeBaseURL(baseURL) else {
+                throw TempMailError.invalidBaseURL
+            }
             guard let url = URL(string: "\(normalized)/api/email/\(encodedId)") else { throw TempMailError.invalidBaseURL }
             let req = try makeRequest(url: url, timeout: 30)
             let data = try await perform(req)
             return TempMailParser.parseRichMailDetail(from: data, fallback: message) ?? message
+
+        case .mailporary, .mailporaryOutlook:
+            guard let normalized = TempMailParser.normalizeBaseURL(baseURL) else {
+                throw TempMailError.invalidBaseURL
+            }
+            let addr = (targetAddress ?? message.to).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let data = try await MailporarySessionManager.shared.request(
+                path: "/api/mail/message",
+                queryItems: [
+                    URLQueryItem(name: "email", value: addr),
+                    URLQueryItem(name: "id", value: message.id),
+                ],
+                baseURL: normalized,
+                timeout: 15
+            )
+            return TempMailParser.parseMailporaryDetail(from: data, fallback: message) ?? message
+
+        case .google:
+            guard let gmailEmail, !gmailEmail.isEmpty, let gmailAppPassword, !gmailAppPassword.isEmpty else {
+                throw TempMailError.missingGmailCredentials
+            }
+            return try await GmailIMAPClient.fetchMessageDetail(
+                message: message,
+                email: gmailEmail,
+                appPassword: gmailAppPassword
+            )
         }
     }
 
@@ -181,23 +802,29 @@ enum TempMailClient {
         baseURL: String,
         apiKey: String?
     ) async throws {
-        guard let normalized = TempMailParser.normalizeBaseURL(baseURL) else {
-            throw TempMailError.invalidBaseURL
-        }
         let cleanAddr = address.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         switch provider {
         case .cloudflare:
+            guard let normalized = TempMailParser.normalizeBaseURL(baseURL) else {
+                throw TempMailError.invalidBaseURL
+            }
             let encoded = cleanAddr.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? cleanAddr
             guard let url = URL(string: "\(normalized)/emails/\(encoded)") else { throw TempMailError.invalidBaseURL }
             let req = try makeRequest(url: url, method: "DELETE", apiKey: apiKey, timeout: 15)
             _ = try await perform(req)
 
         case .richmail:
+            guard let normalized = TempMailParser.normalizeBaseURL(baseURL) else {
+                throw TempMailError.invalidBaseURL
+            }
             var comps = URLComponents(string: normalized + "/api/emails")
             comps?.queryItems = [URLQueryItem(name: "address", value: cleanAddr)]
             guard let url = comps?.url else { throw TempMailError.invalidBaseURL }
             let req = try makeRequest(url: url, method: "DELETE", timeout: 25)
             _ = try await perform(req)
+
+        case .mailporary, .mailporaryOutlook, .google:
+            throw TempMailError.unsupportedOperation("\(provider.displayName) does not support remote inbox deletion.")
         }
     }
 
@@ -207,20 +834,26 @@ enum TempMailClient {
         baseURL: String,
         apiKey: String?
     ) async throws {
-        guard let normalized = TempMailParser.normalizeBaseURL(baseURL) else {
-            throw TempMailError.invalidBaseURL
-        }
         let encodedId = messageId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? messageId
         switch provider {
         case .cloudflare:
+            guard let normalized = TempMailParser.normalizeBaseURL(baseURL) else {
+                throw TempMailError.invalidBaseURL
+            }
             guard let url = URL(string: "\(normalized)/inbox/\(encodedId)") else { throw TempMailError.invalidBaseURL }
             let req = try makeRequest(url: url, method: "DELETE", apiKey: apiKey, timeout: 15)
             _ = try await perform(req)
 
         case .richmail:
+            guard let normalized = TempMailParser.normalizeBaseURL(baseURL) else {
+                throw TempMailError.invalidBaseURL
+            }
             guard let url = URL(string: "\(normalized)/api/email/\(encodedId)") else { throw TempMailError.invalidBaseURL }
             let req = try makeRequest(url: url, method: "DELETE", timeout: 25)
             _ = try await perform(req)
+
+        case .mailporary, .mailporaryOutlook, .google:
+            throw TempMailError.unsupportedOperation("\(provider.displayName) does not support remote message deletion.")
         }
     }
 }
@@ -234,9 +867,13 @@ final class TempMailStore: ObservableObject {
     private static let providerKey = "san.tempmail.provider.v1"
     private static let cfBaseURLKey = "san.tempmail.cfBaseURL.v1"
     private static let richMailBaseURLKey = "san.tempmail.richMailBaseURL.v1"
+    private static let mailporaryBaseURLKey = "san.tempmail.mailporaryBaseURL.v1"
+    private static let gmailEmailKey = "san.tempmail.gmailEmail.v1"
+    private static let gmailAliasModeKey = "san.tempmail.gmailAliasMode.v1"
     private static let mailboxesKey = "san.tempmail.mailboxes.v1"
     private static let activeAddressKey = "san.tempmail.activeAddress.v1"
     private static let apiKeyKeychainKey = "tempmail-cf-api-key"
+    private static let gmailAppPasswordKeychainKey = "tempmail-gmail-app-password"
 
     @Published var provider: TempMailProvider {
         didSet {
@@ -256,7 +893,26 @@ final class TempMailStore: ObservableObject {
         }
     }
 
+    @Published var mailporaryBaseURL: String {
+        didSet {
+            UserDefaults.standard.set(mailporaryBaseURL, forKey: Self.mailporaryBaseURLKey)
+        }
+    }
+
+    @Published var gmailEmail: String {
+        didSet {
+            UserDefaults.standard.set(gmailEmail, forKey: Self.gmailEmailKey)
+        }
+    }
+
+    @Published var gmailAliasMode: GmailAliasMode {
+        didSet {
+            UserDefaults.standard.set(gmailAliasMode.rawValue, forKey: Self.gmailAliasModeKey)
+        }
+    }
+
     @Published private(set) var hasCloudflareAPIKey: Bool = false
+    @Published private(set) var hasGmailAppPassword: Bool = false
     @Published private(set) var domains: [String] = []
     @Published var selectedDomain: String = ""
 
@@ -290,7 +946,16 @@ final class TempMailStore: ObservableObject {
         }
         self.cloudflareBaseURL = d.string(forKey: Self.cfBaseURLKey) ?? TempMailDefaults.defaultCloudflareBaseURL
         self.richMailBaseURL = d.string(forKey: Self.richMailBaseURLKey) ?? TempMailDefaults.defaultRichMailBaseURL
+        self.mailporaryBaseURL = d.string(forKey: Self.mailporaryBaseURLKey) ?? TempMailDefaults.defaultMailporaryBaseURL
+        self.gmailEmail = d.string(forKey: Self.gmailEmailKey) ?? ""
+        if let rawMode = d.string(forKey: Self.gmailAliasModeKey),
+           let parsedMode = GmailAliasMode(rawValue: rawMode) {
+            self.gmailAliasMode = parsedMode
+        } else {
+            self.gmailAliasMode = .auto
+        }
         self.hasCloudflareAPIKey = !(KeychainStore.shared.get(Self.apiKeyKeychainKey) ?? "").isEmpty
+        self.hasGmailAppPassword = !(KeychainStore.shared.get(Self.gmailAppPasswordKeychainKey) ?? "").isEmpty
     }
 
     func ensureLoaded() {
@@ -313,11 +978,18 @@ final class TempMailStore: ObservableObject {
         switch provider {
         case .cloudflare: cloudflareBaseURL
         case .richmail: richMailBaseURL
+        case .mailporary, .mailporaryOutlook: mailporaryBaseURL
+        case .google: TempMailDefaults.gmailIMAPVirtualBaseURL
         }
     }
 
     var isCurrentProviderConfigured: Bool {
-        TempMailParser.normalizeBaseURL(currentProviderBaseURL) != nil
+        switch provider {
+        case .google:
+            return TempMailParser.splitGmailAddress(gmailEmail) != nil && hasGmailAppPassword
+        case .cloudflare, .richmail, .mailporary, .mailporaryOutlook:
+            return TempMailParser.normalizeBaseURL(currentProviderBaseURL) != nil
+        }
     }
 
     var selectedMessage: TempMailMessage? {
@@ -336,8 +1008,23 @@ final class TempMailStore: ObservableObject {
         }
     }
 
+    func saveGmailAppPassword(_ password: String) {
+        let trimmed = password.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            KeychainStore.shared.remove(Self.gmailAppPasswordKeychainKey)
+            hasGmailAppPassword = false
+        } else {
+            KeychainStore.shared.set(Self.gmailAppPasswordKeychainKey, value: trimmed)
+            hasGmailAppPassword = true
+        }
+    }
+
     private func currentAPIKey() -> String? {
         KeychainStore.shared.get(Self.apiKeyKeychainKey)
+    }
+
+    private func currentGmailAppPassword() -> String? {
+        KeychainStore.shared.get(Self.gmailAppPasswordKeychainKey)
     }
 
     // MARK: - Polling Lifecycle (0% CPU when view is hidden)
@@ -381,6 +1068,90 @@ final class TempMailStore: ObservableObject {
     func refreshDomains(silent: Bool = false) async {
         guard !isLoadingDomains else { return }
         let prov = provider
+
+        switch prov {
+        case .google:
+            domains = []
+            selectedDomain = ""
+            if silent { return }
+            guard let pass = currentGmailAppPassword(), !pass.isEmpty,
+                  TempMailParser.splitGmailAddress(gmailEmail) != nil else {
+                statusError = TempMailError.missingGmailCredentials.localizedDescription
+                statusNote = nil
+                return
+            }
+            isLoadingDomains = true
+            statusError = nil
+            statusNote = "Testing Gmail IMAP…"
+            defer { isLoadingDomains = false }
+            do {
+                try await GmailIMAPClient.testConnection(email: gmailEmail, appPassword: pass)
+                statusError = nil
+                statusNote = "Gmail IMAP connected"
+            } catch {
+                statusError = error.localizedDescription
+                statusNote = nil
+            }
+            return
+
+        case .mailporaryOutlook:
+            domains = []
+            selectedDomain = ""
+            if silent { return }
+            let base = currentProviderBaseURL
+            guard TempMailParser.normalizeBaseURL(base) != nil else {
+                statusError = TempMailError.missingBaseURL.localizedDescription
+                statusNote = nil
+                return
+            }
+            isLoadingDomains = true
+            statusError = nil
+            statusNote = "Verifying Mailporary session…"
+            defer { isLoadingDomains = false }
+            do {
+                try await MailporarySessionManager.shared.verifySession(baseURL: base)
+                statusError = nil
+                statusNote = "Mailporary session ready"
+            } catch {
+                statusError = error.localizedDescription
+                statusNote = nil
+            }
+            return
+
+        case .mailporary:
+            let base = currentProviderBaseURL
+            guard TempMailParser.normalizeBaseURL(base) != nil else {
+                domains = []
+                selectedDomain = ""
+                if !silent {
+                    statusError = TempMailError.missingBaseURL.localizedDescription
+                }
+                return
+            }
+            domains = TempMailDefaults.mailporaryDomains
+            if !domains.contains(selectedDomain) {
+                selectedDomain = domains.first ?? ""
+            }
+            if !silent {
+                isLoadingDomains = true
+                statusError = nil
+                statusNote = "Verifying Mailporary session…"
+                defer { isLoadingDomains = false }
+                do {
+                    try await MailporarySessionManager.shared.verifySession(baseURL: base)
+                    statusError = nil
+                    statusNote = "Session ready · \(domains.count) domains"
+                } catch {
+                    statusError = error.localizedDescription
+                    statusNote = nil
+                }
+            }
+            return
+
+        case .cloudflare, .richmail:
+            break
+        }
+
         let base = currentProviderBaseURL
         guard TempMailParser.normalizeBaseURL(base) != nil else {
             domains = []
@@ -431,6 +1202,36 @@ final class TempMailStore: ObservableObject {
         guard !isGenerating else { return }
         ensureLoaded()
         let prov = provider
+
+        if prov == .google {
+            guard TempMailParser.splitGmailAddress(gmailEmail) != nil, hasGmailAppPassword else {
+                statusError = TempMailError.missingGmailCredentials.localizedDescription
+                return
+            }
+            isGenerating = true
+            statusError = nil
+            statusNote = nil
+            defer { isGenerating = false }
+
+            let existing = Set(mailboxes.map(\.id))
+            guard let alias = TempMailParser.buildGmailAlias(
+                baseEmail: gmailEmail,
+                mode: gmailAliasMode,
+                used: existing
+            ) else {
+                statusError = TempMailError.invalidGmailAddress.localizedDescription
+                return
+            }
+            let entry = TempMailAddress(
+                address: alias,
+                provider: .google,
+                baseURL: TempMailDefaults.gmailIMAPVirtualBaseURL
+            )
+            activateNewMailbox(entry)
+            await refreshInbox(silent: true)
+            return
+        }
+
         let base = currentProviderBaseURL
         guard let normalizedBase = TempMailParser.normalizeBaseURL(base) else {
             statusError = TempMailError.missingBaseURL.localizedDescription
@@ -439,11 +1240,18 @@ final class TempMailStore: ObservableObject {
 
         isGenerating = true
         statusError = nil
-        statusNote = prov == .richmail ? "Creating RichMail inbox…" : nil
+        switch prov {
+        case .richmail:
+            statusNote = "Creating RichMail inbox…"
+        case .mailporaryOutlook:
+            statusNote = "Requesting Outlook/Hotmail address…"
+        default:
+            statusNote = nil
+        }
         defer { isGenerating = false }
 
         do {
-            if domains.isEmpty {
+            if prov.usesDomainsList && domains.isEmpty {
                 await refreshDomains(silent: true)
             }
             let chosenDomain: String?
@@ -474,6 +1282,27 @@ final class TempMailStore: ObservableObject {
                     domain: chosenDomain,
                     customUsername: nil
                 )
+
+            case .mailporary:
+                guard let dom = chosenDomain ?? TempMailDefaults.mailporaryDomains.randomElement(), !dom.isEmpty else {
+                    throw TempMailError.noDomainsAvailable
+                }
+                let existing = Set(mailboxes.map(\.id))
+                var candidate = "\(TempMailParser.generateMailporaryUsername())@\(dom)"
+                for _ in 0..<20 where existing.contains(candidate.lowercased()) {
+                    candidate = "\(TempMailParser.generateMailporaryUsername())@\(dom)"
+                }
+                newAddress = candidate
+
+            case .mailporaryOutlook:
+                let existing = Set(mailboxes.map(\.id))
+                newAddress = try await TempMailClient.generateMailporaryOutlookAddress(
+                    baseURL: normalizedBase,
+                    existing: existing
+                )
+
+            case .google:
+                return
             }
 
             let entry = TempMailAddress(address: newAddress, provider: prov, baseURL: normalizedBase)
@@ -489,12 +1318,47 @@ final class TempMailStore: ObservableObject {
     func createCustomAddress(username: String, domain: String) async {
         guard !isGenerating else { return }
         ensureLoaded()
+        let prov = provider
+
+        if prov == .mailporaryOutlook {
+            statusError = TempMailError.unsupportedOperation("Outlook Pool assigns addresses automatically.").localizedDescription
+            return
+        }
+
         let cleanUser = TempMailParser.sanitizeLocalPart(username)
         guard !cleanUser.isEmpty else {
             statusError = TempMailError.invalidUsername.localizedDescription
             return
         }
-        let prov = provider
+
+        if prov == .google {
+            guard TempMailParser.splitGmailAddress(gmailEmail) != nil, hasGmailAppPassword else {
+                statusError = TempMailError.missingGmailCredentials.localizedDescription
+                return
+            }
+            isGenerating = true
+            statusError = nil
+            defer { isGenerating = false }
+
+            guard let alias = TempMailParser.buildGmailAlias(
+                baseEmail: gmailEmail,
+                mode: .plus,
+                used: [],
+                customSuffix: cleanUser
+            ) else {
+                statusError = TempMailError.invalidGmailAddress.localizedDescription
+                return
+            }
+            let entry = TempMailAddress(
+                address: alias,
+                provider: .google,
+                baseURL: TempMailDefaults.gmailIMAPVirtualBaseURL
+            )
+            activateNewMailbox(entry)
+            await refreshInbox(silent: true)
+            return
+        }
+
         let base = currentProviderBaseURL
         guard let normalizedBase = TempMailParser.normalizeBaseURL(base) else {
             statusError = TempMailError.missingBaseURL.localizedDescription
@@ -513,7 +1377,7 @@ final class TempMailStore: ObservableObject {
         do {
             let newAddress: String
             switch prov {
-            case .cloudflare:
+            case .cloudflare, .mailporary:
                 newAddress = "\(cleanUser)@\(targetDomain)"
             case .richmail:
                 newAddress = try await TempMailClient.generateRichMailAddress(
@@ -521,6 +1385,8 @@ final class TempMailStore: ObservableObject {
                     domain: targetDomain,
                     customUsername: cleanUser
                 )
+            case .mailporaryOutlook, .google:
+                return
             }
             let entry = TempMailAddress(address: newAddress, provider: prov, baseURL: normalizedBase)
             activateNewMailbox(entry)
@@ -565,7 +1431,9 @@ final class TempMailStore: ObservableObject {
                 address: mailbox.address,
                 provider: mailbox.provider,
                 baseURL: mailbox.baseURL,
-                apiKey: mailbox.provider == .cloudflare ? currentAPIKey() : nil
+                apiKey: mailbox.provider == .cloudflare ? currentAPIKey() : nil,
+                gmailEmail: mailbox.provider == .google ? gmailEmail : nil,
+                gmailAppPassword: mailbox.provider == .google ? currentGmailAppPassword() : nil
             )
 
             // Merge cached bodies so already-loaded messages keep their text/HTML and OTP badges
@@ -588,7 +1456,10 @@ final class TempMailStore: ObservableObject {
                     message: msg,
                     provider: mailbox.provider,
                     baseURL: mailbox.baseURL,
-                    apiKey: mailbox.provider == .cloudflare ? currentAPIKey() : nil
+                    apiKey: mailbox.provider == .cloudflare ? currentAPIKey() : nil,
+                    targetAddress: mailbox.address,
+                    gmailEmail: mailbox.provider == .google ? gmailEmail : nil,
+                    gmailAppPassword: mailbox.provider == .google ? currentGmailAppPassword() : nil
                 ) {
                     detailCache[hydrated.id] = hydrated
                     if let idx = messages.firstIndex(where: { $0.id == hydrated.id }) {
@@ -614,7 +1485,10 @@ final class TempMailStore: ObservableObject {
                     message: message,
                     provider: mailbox.provider,
                     baseURL: mailbox.baseURL,
-                    apiKey: mailbox.provider == .cloudflare ? currentAPIKey() : nil
+                    apiKey: mailbox.provider == .cloudflare ? currentAPIKey() : nil,
+                    targetAddress: mailbox.address,
+                    gmailEmail: mailbox.provider == .google ? gmailEmail : nil,
+                    gmailAppPassword: mailbox.provider == .google ? currentGmailAppPassword() : nil
                 )
                 detailCache[detailed.id] = detailed
                 if let idx = messages.firstIndex(where: { $0.id == detailed.id }) {

@@ -495,6 +495,17 @@
     <string name="history_export_header">SAN · हाल के निर्णय</string>
     <string name="mute_agents">किसी एजेंट की सूचनाएँ म्यूट करें</string>
     <string name="mute_agents_hint">आपके चुने एजेंटों की पूरा होने, विफल होने और सीमा की सूचनाएँ शांत रहती हैं। अनुरोध और प्रश्न हमेशा पहुँचते हैं।</string>
+    <string name="translate_title">अनुवाद करें</string>
+    <string name="translate_to">इसमें अनुवाद करें</string>
+    <string name="translate_input">अनुवाद करने के लिए टेक्स्ट</string>
+    <string name="translate_placeholder">टेक्स्ट टाइप करें या पेस्ट करें…</string>
+    <string name="translate_action">अनुवाद करें</string>
+    <string name="translate_result">अनुवाद</string>
+    <string name="translate_empty">अनुवाद यहाँ दिखेगा।</string>
+    <string name="translate_busy">अनुवाद हो रहा है…</string>
+    <string name="translate_copy">कॉपी करें</string>
+    <string name="translate_clear">साफ़ करें</string>
+    <string name="translate_ref_empty">अनुवाद के लिए कुछ लिखें।</string>
     <plurals name="widget_n_waiting">
         <item quantity="one">%1$d प्रतीक्षा में</item>
         <item quantity="other">%1$d प्रतीक्षा में</item>

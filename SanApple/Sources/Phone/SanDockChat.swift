@@ -32,15 +32,15 @@ final class SanDockChat {
     /// Kept as `AnyObject` so the app still runs on iOS 18 (the model needs iOS 26).
     @ObservationIgnored private var session: AnyObject?
 
-    /// Why the model can't answer here, or nil when it can.
-    var unavailableReason: String? {
+    /// Why Apple's model can't run here, or nil when it can. Shared by the chat and Translate.
+    static var modelUnavailableReason: String? {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *) {
             switch SystemLanguageModel.default.availability {
             case .available:
                 return nil
             case .unavailable(.appleIntelligenceNotEnabled):
-                return "Turn on Apple Intelligence in Settings to talk with SanDock. It runs on your iPhone, for free."
+                return "Turn on Apple Intelligence in Settings to use SAN's AI. It runs on your iPhone, for free."
             case .unavailable(.modelNotReady):
                 return "Apple's model is still downloading. Try again in a few minutes."
             case .unavailable(.deviceNotEligible):
@@ -49,11 +49,14 @@ final class SanDockChat {
                 return "Apple's model isn't available right now."
             }
         }
-        return "SanDock's chat needs iOS 26 or later."
+        return "SAN's AI needs iOS 26 or later."
         #else
-        return "SanDock's chat needs iOS 26 or later."
+        return "SAN's AI needs iOS 26 or later."
         #endif
     }
+
+    /// Why the model can't answer here, or nil when it can.
+    var unavailableReason: String? { Self.modelUnavailableReason }
 
     func reset() {
         messages = []
