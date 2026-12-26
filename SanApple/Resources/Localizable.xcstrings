@@ -209917,6 +209917,306 @@
           }
         }
       }
+    },
+    "/san": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "/san"
+          }
+        }
+      }
+    },
+    "Alias Mode": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別名模式"
+          }
+        }
+      }
+    },
+    "App Pass": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "應用程式密碼"
+          }
+        }
+      }
+    },
+    "Auto-detect": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動偵測"
+          }
+        }
+      }
+    },
+    "Auto-mount in Finder when SAN starts": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SAN 啟動時自動掛載至 Finder"
+          }
+        }
+      }
+    },
+    "Bearer token": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bearer 權杖"
+          }
+        }
+      }
+    },
+    "CF Worker": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CF Worker"
+          }
+        }
+      }
+    },
+    "Cloudflare Account ID": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cloudflare 帳戶 ID"
+          }
+        }
+      }
+    },
+    "Disconnect": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "中斷連線"
+          }
+        }
+      }
+    },
+    "Generates Gmail dot/plus aliases and reads matching messages read-only via imap.gmail.com:993. App Password stays in macOS Keychain.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "產生 Gmail 點號／加號別名，並透過 imap.gmail.com:993 唯讀讀取相符郵件。應用程式密碼安全存放於 macOS 鑰匙圈。"
+          }
+        }
+      }
+    },
+    "Gmail": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gmail"
+          }
+        }
+      }
+    },
+    "IPv6": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IPv6"
+          }
+        }
+      }
+    },
+    "Manual /sub": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手動 /sub"
+          }
+        }
+      }
+    },
+    "Mount in Finder": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Finder 中掛載"
+          }
+        }
+      }
+    },
+    "Open in Finder": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Finder 中開啟"
+          }
+        }
+      }
+    },
+    "Paste from clipboard": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從剪貼簿貼上"
+          }
+        }
+      }
+    },
+    "Requests @outlook.com / @hotmail.com addresses from Mailporary's upstream pool using an in-memory edge_sid session.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "透過記憶體內的 edge_sid 工作階段向 Mailporary 上游池取得 @outlook.com / @hotmail.com 信箱位址。"
+          }
+        }
+      }
+    },
+    "SAN VPN": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SAN VPN"
+          }
+        }
+      }
+    },
+    "SanDrive": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SanDrive"
+          }
+        }
+      }
+    },
+    "Switch source and target languages": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "交換來源與目標語言"
+          }
+        }
+      }
+    },
+    "Translation will appear here": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "翻譯結果將顯示於此"
+          }
+        }
+      }
+    },
+    "Unmount": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卸載"
+          }
+        }
+      }
+    },
+    "Uses built-in Mailporary domains (may expire upstream) and automatically bootstraps an in-memory edge_sid browser session.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用內建 Mailporary 網域（上游可能會過期），並自動建立記憶體內的 edge_sid 瀏覽器工作階段。"
+          }
+        }
+      }
+    },
+    "WebDAV User (e.g. san-d00ac4)": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WebDAV 使用者（例如 san-d00ac4）"
+          }
+        }
+      }
+    },
+    "Worker Name": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Worker 名稱"
+          }
+        }
+      }
+    },
+    "custom_tag": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "custom_tag"
+          }
+        }
+      }
+    },
+    "https://sandrive.sandroid.my.id": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "https://sandrive.sandroid.my.id"
+          }
+        }
+      }
+    },
+    "you@gmail.com": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "you@gmail.com"
+          }
+        }
+      }
+    },
+    "~/SanDrive": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "~/SanDrive"
+          }
+        }
+      }
+    },
+    "⌘↵": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "⌘↵"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
