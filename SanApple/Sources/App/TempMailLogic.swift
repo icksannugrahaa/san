@@ -32,7 +32,7 @@ enum TempMailProvider: String, CaseIterable, Identifiable, Codable, Sendable {
     }
 
     var supportsCustomAddress: Bool {
-        self != .mailporaryOutlook
+        true
     }
 
     var supportsRemoteDelete: Bool {
@@ -44,8 +44,8 @@ enum TempMailProvider: String, CaseIterable, Identifiable, Codable, Sendable {
 
     var usesDomainsList: Bool {
         switch self {
-        case .cloudflare, .richmail, .mailporary: true
-        case .mailporaryOutlook, .google: false
+        case .cloudflare, .richmail, .mailporary, .mailporaryOutlook: true
+        case .google: false
         }
     }
 }
@@ -94,6 +94,12 @@ enum TempMailDefaults {
         "vbgvd.com",
         "wzjpj.com",
         "nex.edu.kg",
+    ]
+
+    /// Domains supported by Mailporary's Outlook/Hotmail pool.
+    static let mailporaryOutlookDomains: [String] = [
+        "outlook.com",
+        "hotmail.com",
     ]
 
     static let gmailIMAPHost = "imap.gmail.com"
@@ -225,14 +231,14 @@ enum TempMailParser {
     }
 
     /// Sanitizes an email local-part (before `@`).
-    static func sanitizeLocalPart(_ raw: String) -> String {
+    static func sanitizeLocalPart(_ raw: String, allowPlus: Bool = false) -> String {
         let lower = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyz0123456789._-")
+        let allowed = CharacterSet(charactersIn: allowPlus ? "abcdefghijklmnopqrstuvwxyz0123456789._-+" : "abcdefghijklmnopqrstuvwxyz0123456789._-")
         var filtered = String(lower.unicodeScalars.filter { allowed.contains($0) })
         while filtered.contains("..") {
             filtered = filtered.replacingOccurrences(of: "..", with: ".")
         }
-        filtered = filtered.trimmingCharacters(in: CharacterSet(charactersIn: ".-_"))
+        filtered = filtered.trimmingCharacters(in: CharacterSet(charactersIn: allowPlus ? ".-_+" : ".-_"))
         if filtered.count > 64 {
             filtered = String(filtered.prefix(64))
         }

@@ -99,10 +99,11 @@ class SanVpnService : VpnService() {
                 }
             }
 
-            if (!waitForControllerReady(timeoutMs = 8_000L)) {
+            val readinessError = waitForControllerReady(timeoutMs = 8_000L)
+            if (readinessError != null) {
                 controller.onServiceStateChanged(
                     SanVpnState.ERROR,
-                    "Mihomo controller did not become ready on 127.0.0.1:${SanVpnPorts.DEFAULT.controllerPort}.",
+                    "Mihomo controller did not become ready on 127.0.0.1:${SanVpnPorts.DEFAULT.controllerPort}: $readinessError",
                 )
                 stopVpn()
                 return
@@ -143,28 +144,36 @@ class SanVpnService : VpnService() {
         }
     }
 
-    private fun waitForControllerReady(timeoutMs: Long): Boolean {
+    private fun waitForControllerReady(timeoutMs: Long): String? {
         val deadline = System.currentTimeMillis() + timeoutMs
         val url = URL("http://127.0.0.1:${SanVpnPorts.DEFAULT.controllerPort}/version")
+        var lastError: String? = null
         while (!stopping && System.currentTimeMillis() < deadline) {
-            if (mihomoProcess?.isAlive != true) return false
+            val proc = mihomoProcess
+            if (proc == null || !proc.isAlive) {
+                val exitCode = try { proc?.exitValue() } catch (_: Exception) { null }
+                return if (exitCode != null) "process exited (code $exitCode)" else "process stopped"
+            }
             try {
                 val conn = (url.openConnection() as HttpURLConnection).apply {
                     connectTimeout = 1_000
                     readTimeout = 1_000
                     requestMethod = "GET"
                 }
-                val ok = try {
-                    conn.responseCode in 200..299
+                val code = try {
+                    conn.responseCode
                 } finally {
                     conn.disconnect()
                 }
-                if (ok) return true
-            } catch (_: Exception) {
+                if (code in 200..299) return null
+                lastError = "HTTP $code"
+            } catch (e: Exception) {
+                lastError = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
             }
-            try { Thread.sleep(250L) } catch (_: InterruptedException) { return false }
+            try { Thread.sleep(250L) } catch (_: InterruptedException) { return "interrupted" }
         }
-        return false
+        if (stopping) return "stopped"
+        return lastError ?: "timed out"
     }
 
     private fun stopVpn() {

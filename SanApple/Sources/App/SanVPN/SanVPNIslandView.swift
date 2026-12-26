@@ -1,4 +1,5 @@
 #if !APPSTORE
+import AppKit
 import SwiftUI
 
 struct SanVPNIslandView: View {
@@ -15,6 +16,7 @@ struct SanVPNIslandView: View {
     @State private var formSubUrl = ""
     @State private var formEnabled = true
     @State private var deployingAccountId: UUID? = nil
+    @State private var copiedSubAccountId: UUID? = nil
     @State private var isHoveringPower = false
 
     private var enlarged: Bool { state.islandEnlarged }
@@ -727,6 +729,33 @@ struct SanVPNIslandView: View {
                 .font(.system(size: 9.5, weight: .medium))
                 .foregroundStyle(SanTokens.textSecondary)
                 .buttonStyle(.plain)
+
+                if vpn.hasSubUrl(for: account.id) {
+                    let isCopied = copiedSubAccountId == account.id
+                    Button {
+                        let url = vpn.subUrl(for: account.id)
+                        guard !url.isEmpty else { return }
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(url, forType: .string)
+                        copiedSubAccountId = account.id
+                        let targetId = account.id
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                            if copiedSubAccountId == targetId {
+                                copiedSubAccountId = nil
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 3) {
+                            Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
+                                .font(.system(size: 9, weight: .semibold))
+                            Text(isCopied ? (isID ? "Tersalin" : "Copied") : (isID ? "Copy /sub" : "Copy /sub"))
+                                .font(.system(size: 9.5, weight: .medium))
+                        }
+                        .foregroundStyle(isCopied ? SanTokens.accentBright : SanTokens.textSecondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help(isID ? "Salin URL /sub?token=… dari Keychain" : "Copy /sub?token=… URL from Keychain")
+                }
 
                 Spacer()
 
