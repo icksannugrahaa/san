@@ -13,7 +13,7 @@ enum IslandView: String, CaseIterable {
     case confused, upload, uploading, choose, mail, prompt
     case searching, result, note, settings, greeting, wardrobe, recap, mainMenu
 #if !APPSTORE
-    case systemMonitor, cleanStorage, clips, totp, tempMail, devTools, passwords, phone, translate
+    case systemMonitor, cleanStorage, clips, totp, tempMail, devTools, passwords, phone, translate, vpn
 #endif
     case listening    // voice wake detected — "À l'écoute…" with live transcript
     case voiceResult  // voice command executed — "✓ Musique lancée" for ~2 s
@@ -320,6 +320,7 @@ enum IslandConst {
         layouts[.devTools] = ViewLayout(height: 320, botX: 0, botY: nil, botDiameter: 0, agentMode: .none)
         layouts[.translate] = ViewLayout(height: 320, botX: 0, botY: nil, botDiameter: 0, agentMode: .none)
         layouts[.passwords] = ViewLayout(height: 320, botX: 0, botY: nil, botDiameter: 0, agentMode: .none)
+        layouts[.vpn] = ViewLayout(height: 320, botX: 0, botY: nil, botDiameter: 0, agentMode: .none)
         layouts[.phone] = ViewLayout(height: 320, botX: 0, botY: nil, botDiameter: 0, agentMode: .none)
         #endif
         return layouts

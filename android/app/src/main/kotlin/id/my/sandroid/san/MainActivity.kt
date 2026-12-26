@@ -130,6 +130,7 @@ import id.my.sandroid.san.ui.PairConfirm
 import id.my.sandroid.san.ui.ScanScreen
 import id.my.sandroid.san.ui.SessionScreen
 import id.my.sandroid.san.ui.ChatScreen
+import id.my.sandroid.san.ui.SanVpnScreen
 import id.my.sandroid.san.ui.TranslateScreen
 import id.my.sandroid.san.ui.SandroidTouch
 import id.my.sandroid.san.ui.HistoryScreen
@@ -235,6 +236,7 @@ class MainActivity : ComponentActivity() {
                                     onTranslate = { screen = Screen.TRANSLATE },
                                 )
                                 Screen.TRANSLATE -> TranslateScreen(model, onBack = { screen = Screen.CHAT })
+                                Screen.VPN -> SanVpnScreen(onBack = { screen = Screen.SETTINGS })
                                 Screen.SESSION -> SessionScreen(model, detailPill.orEmpty(), onBack = { screen = Screen.HOME })
                                 Screen.GALLERY -> Gallery(onBack = { screen = Screen.SETTINGS })
                                 Screen.SETTINGS -> SettingsScreen(
@@ -242,6 +244,7 @@ class MainActivity : ComponentActivity() {
                                     onGallery = { screen = Screen.GALLERY }, onWardrobe = { screen = Screen.WARDROBE }, onOverlay = ::setOverlay,
                                     onDiagnostics = { screen = Screen.DIAGNOSTICS }, onLicences = { screen = Screen.LICENCES },
                                     onSyncHub = { screen = Screen.SYNC },
+                                    onVpn = { screen = Screen.VPN },
                                 )
                                 Screen.SYNC -> SyncHubScreen(
                                     model = model,

@@ -37,6 +37,7 @@ struct IslandViewContent: View {
         case .devTools: DevToolsIslandView(state: state)
         case .translate: TranslateIslandView(state: state)
         case .passwords: PasswordsIslandView(state: state)
+        case .vpn: SanVPNIslandView(state: state)
         case .phone: PhoneIslandView(state: state)
     #endif
         case .listening:
@@ -4351,6 +4352,7 @@ struct EnlargedHomeQuickGrid: View {
     @ObservedObject private var shelf = FileShelfStore.shared
     @ObservedObject private var phone = PhoneBridgeStore.shared
     @ObservedObject private var tempMail = TempMailStore.shared
+    @ObservedObject private var vpn = SanVPNController.shared
     #endif
 
     private let columns = [
@@ -4372,6 +4374,7 @@ struct EnlargedHomeQuickGrid: View {
             (.devTools, "JSON · Time · Color"),
             (.translate, "Any language"),
             (.passwords, "Generator & Vault"),
+            (.vpn, vpnSub),
             (.prompt, "Ask AI / Chat"),
             (.launch, "New Claude session"),
             (.claudePlan, "Usage plan"),
@@ -4465,6 +4468,20 @@ struct EnlargedHomeQuickGrid: View {
         return phone.canSyncClipboard ? phone.primaryDeviceName : "Not connected"
         #else
         return "Android Link"
+        #endif
+    }
+
+    private var vpnSub: String {
+        #if !APPSTORE
+        if vpn.connectionState.isActive {
+            if let info = vpn.exitInfo, !info.countryCode.isEmpty {
+                return "\(SanVPNNodeLocalizer.flagEmoji(for: info.countryCode)) \(info.ip)"
+            }
+            return "Connected"
+        }
+        return "WARP & VPN Gate"
+        #else
+        return "WARP & VPN Gate"
         #endif
     }
 }

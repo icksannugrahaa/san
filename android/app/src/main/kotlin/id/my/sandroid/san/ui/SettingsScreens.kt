@@ -211,7 +211,7 @@ val BarClearance = 96.dp
  * from the everyday switches), the island, sound, notices, more, and About (Icksan Nugraha's required notice).
  */
 @Composable
-fun SettingsScreen(model: AppModel, onHistory: () -> Unit, onGallery: () -> Unit, onWardrobe: () -> Unit, onOverlay: (Boolean) -> Unit, onDiagnostics: () -> Unit, onLicences: () -> Unit, onSyncHub: () -> Unit = {}) {
+fun SettingsScreen(model: AppModel, onHistory: () -> Unit, onGallery: () -> Unit, onWardrobe: () -> Unit, onOverlay: (Boolean) -> Unit, onDiagnostics: () -> Unit, onLicences: () -> Unit, onSyncHub: () -> Unit = {}, onVpn: () -> Unit = {}) {
     val s = model.settings
     val uri = LocalUriHandler.current
     val t = tokens()
@@ -220,6 +220,12 @@ fun SettingsScreen(model: AppModel, onHistory: () -> Unit, onGallery: () -> Unit
         verticalArrangement = Arrangement.spacedBy(Gap),
     ) {
         item { ScreenTitle(stringResource(R.string.settings_title), null) }
+
+        item {
+            Panel {
+                LinkRow("SAN VPN (WARP & VPN Gate)", onVpn)
+            }
+        }
 
         item { SectionHeading(stringResource(R.string.settings_section_computer)) }
         item {

@@ -31,3 +31,6 @@ cloud/.wrangler/
 brain/brain.config.local.json
 # Real golden set lives outside the repo (~/SanBrain/.state/golden-set.json)
 brain/tests/golden-set.json
+
+# Optional on-demand Android Mihomo binary (fetched via scripts/fetch-mihomo-android.sh)
+android/app/src/main/jniLibs/*/libmihomo.so

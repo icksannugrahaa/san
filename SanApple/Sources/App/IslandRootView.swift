@@ -39,7 +39,7 @@ struct CornerBot: View {
     @ObservedObject var state: AppState
 
     #if !APPSTORE
-    private var isSystemMonitorView: Bool { state.mode == .expanded && (state.view == .systemMonitor || state.view == .cleanStorage || state.view == .clips || state.view == .totp || state.view == .tempMail || state.view == .devTools || state.view == .translate || state.view == .passwords || state.view == .phone || state.view == .upload || state.view == .mainMenu) }
+    private var isSystemMonitorView: Bool { state.mode == .expanded && (state.view == .systemMonitor || state.view == .cleanStorage || state.view == .clips || state.view == .totp || state.view == .tempMail || state.view == .devTools || state.view == .translate || state.view == .passwords || state.view == .vpn || state.view == .phone || state.view == .upload || state.view == .mainMenu) }
     #else
     private var isSystemMonitorView: Bool { state.mode == .expanded && (state.view == .upload || state.view == .mainMenu) }
     #endif
@@ -105,7 +105,7 @@ struct IslandContainer: View {
     }
 
     #if !APPSTORE
-    private var isSystemMonitorView: Bool { state.mode == .expanded && (state.view == .systemMonitor || state.view == .cleanStorage || state.view == .clips || state.view == .totp || state.view == .tempMail || state.view == .devTools || state.view == .translate || state.view == .passwords || state.view == .phone || state.view == .upload || state.view == .mainMenu) }
+    private var isSystemMonitorView: Bool { state.mode == .expanded && (state.view == .systemMonitor || state.view == .cleanStorage || state.view == .clips || state.view == .totp || state.view == .tempMail || state.view == .devTools || state.view == .translate || state.view == .passwords || state.view == .vpn || state.view == .phone || state.view == .upload || state.view == .mainMenu) }
     #else
     private var isSystemMonitorView: Bool { state.mode == .expanded && (state.view == .upload || state.view == .mainMenu) }
     #endif
@@ -724,7 +724,7 @@ struct IslandContentView: View {
                 ForEach(IslandView.allCases, id: \.self) { v in
                     let active = state.view == v
                     #if !APPSTORE
-                    let isMonitorTall = (v == .systemMonitor || v == .cleanStorage || v == .clips || v == .totp || v == .tempMail || v == .devTools || v == .translate || v == .passwords || v == .phone || v == .upload || v == .mainMenu) && active
+                    let isMonitorTall = (v == .systemMonitor || v == .cleanStorage || v == .clips || v == .totp || v == .tempMail || v == .devTools || v == .translate || v == .passwords || v == .vpn || v == .phone || v == .upload || v == .mainMenu) && active
                     #else
                     let isMonitorTall = (v == .upload || v == .mainMenu) && active
                     #endif
@@ -979,6 +979,12 @@ struct IslandHeader: View {
             TabButton(icon: "key.fill", view: .passwords, state: state)
                 .help("Passwords")
                 .accessibilityLabel("Passwords")
+            #endif
+        case .vpn:
+            #if !APPSTORE
+            TabButton(icon: "network.badge.shield.half.filled", view: .vpn, state: state)
+                .help("SAN VPN")
+                .accessibilityLabel("SAN VPN")
             #endif
         case .phone:
             #if !APPSTORE
