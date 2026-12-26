@@ -15,6 +15,7 @@ struct SanVPNIslandView: View {
     @State private var formSubUrl = ""
     @State private var formEnabled = true
     @State private var deployingAccountId: UUID? = nil
+    @State private var isHoveringPower = false
 
     private var enlarged: Bool { state.islandEnlarged }
     private var isID: Bool { Locale.current.language.languageCode?.identifier.lowercased() == "id" }
@@ -83,35 +84,69 @@ struct SanVPNIslandView: View {
             }
             .buttonStyle(.plain)
 
-            Button {
-                vpn.toggleVPN()
-            } label: {
-                HStack(spacing: 5) {
-                    if vpn.connectionState.isBusy {
-                        ProgressView()
-                            .controlSize(.mini)
-                            .tint(vpn.connectionState.isActive ? SanTokens.onAccent : SanTokens.textPrimary)
-                    } else {
-                        Circle()
-                            .fill(vpn.connectionState.isActive ? SanTokens.onAccent : SanTokens.accentBright)
-                            .frame(width: 6, height: 6)
-                    }
-                    Text(powerButtonLabel)
-                        .font(.system(size: 11, weight: .semibold))
-                }
-                .foregroundStyle(vpn.connectionState.isActive ? SanTokens.onAccent : SanTokens.textPrimary)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(vpn.connectionState.isActive ? SanTokens.accent : SanTokens.surfaceElevated)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .stroke(vpn.connectionState.isActive ? SanTokens.accentBright : SanTokens.borderStrong, lineWidth: 0.9)
-                )
-                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .disabled(vpn.connectionState.isBusy)
+            vpnPowerButton
         }
+    }
+
+    private var vpnPowerButton: some View {
+        let isBusy = vpn.connectionState.isBusy
+        let isConnected = vpn.connectionState.isActive
+        let showDisconnectCue = isConnected && isHoveringPower
+
+        return Button {
+            vpn.toggleVPN()
+        } label: {
+            HStack(spacing: enlarged ? 6 : 5) {
+                if isBusy {
+                    ProgressView()
+                        .controlSize(.mini)
+                        .tint(SanTokens.amber)
+                } else {
+                    Image(systemName: powerButtonIcon(showDisconnectCue: showDisconnectCue))
+                        .font(.system(size: enlarged ? 11.5 : 10.5, weight: .bold))
+                }
+                Text(powerButtonLabel(showDisconnectCue: showDisconnectCue))
+                    .font(.system(size: enlarged ? 11.5 : 11, weight: .bold))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(powerButtonForeground(isBusy: isBusy, isConnected: isConnected, showDisconnectCue: showDisconnectCue))
+            .padding(.horizontal, enlarged ? 14 : 11)
+            .padding(.vertical, enlarged ? 6 : 5)
+            .background {
+                if isBusy {
+                    Capsule().fill(SanTokens.amber.opacity(0.16))
+                } else if showDisconnectCue {
+                    Capsule().fill(SanTokens.danger.opacity(0.18))
+                } else if isConnected {
+                    Capsule().fill(SanTokens.accentSoft)
+                } else {
+                    Capsule().fill(
+                        LinearGradient(
+                            colors: [isHoveringPower ? SanTokens.accentBright : SanTokens.accent, SanTokens.accent],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                }
+            }
+            .overlay(
+                Capsule()
+                    .stroke(
+                        powerButtonBorder(isBusy: isBusy, isConnected: isConnected, showDisconnectCue: showDisconnectCue),
+                        lineWidth: isConnected || !isBusy ? 1.0 : 0.9
+                    )
+            )
+            .shadow(
+                color: powerButtonShadow(isBusy: isBusy, isConnected: isConnected, showDisconnectCue: showDisconnectCue),
+                radius: isHoveringPower && !isBusy ? 8 : 5,
+                y: 1
+            )
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(isBusy)
+        .onHover { isHoveringPower = $0 }
+        .animation(.easeOut(duration: 0.15), value: isHoveringPower)
     }
 
     @ViewBuilder
@@ -172,13 +207,45 @@ struct SanVPNIslandView: View {
         }
     }
 
-    private var powerButtonLabel: String {
+    private func powerButtonIcon(showDisconnectCue: Bool) -> String {
+        if showDisconnectCue { return "power" }
+        if vpn.connectionState.isActive { return "checkmark.shield.fill" }
+        return "power"
+    }
+
+    private func powerButtonLabel(showDisconnectCue: Bool) -> String {
         switch vpn.connectionState {
-        case .connected: return "ON"
-        case .off, .error: return "OFF"
-        case .installingEngine, .starting: return "…"
-        case .stopping: return "…"
+        case .connected:
+            if showDisconnectCue { return isID ? "Matikan" : "Disconnect" }
+            return "VPN ON"
+        case .off, .error:
+            return enlarged ? (isID ? "Aktifkan VPN" : "Turn On VPN") : (isID ? "Aktifkan" : "Turn On")
+        case .installingEngine, .starting:
+            return isID ? "Menghubungkan…" : "Connecting…"
+        case .stopping:
+            return isID ? "Memutus…" : "Stopping…"
         }
+    }
+
+    private func powerButtonForeground(isBusy: Bool, isConnected: Bool, showDisconnectCue: Bool) -> Color {
+        if isBusy { return SanTokens.amber }
+        if showDisconnectCue { return SanTokens.danger }
+        if isConnected { return SanTokens.accentBright }
+        return SanTokens.onAccent
+    }
+
+    private func powerButtonBorder(isBusy: Bool, isConnected: Bool, showDisconnectCue: Bool) -> Color {
+        if isBusy { return SanTokens.amber.opacity(0.6) }
+        if showDisconnectCue { return SanTokens.danger.opacity(0.75) }
+        if isConnected { return SanTokens.accentBright.opacity(0.75) }
+        return SanTokens.accentBright.opacity(0.9)
+    }
+
+    private func powerButtonShadow(isBusy: Bool, isConnected: Bool, showDisconnectCue: Bool) -> Color {
+        if isBusy { return .clear }
+        if showDisconnectCue { return SanTokens.danger.opacity(0.32) }
+        if isConnected { return SanTokens.accent.opacity(isHoveringPower ? 0.35 : 0.22) }
+        return SanTokens.accent.opacity(isHoveringPower ? 0.55 : 0.35)
     }
 
     // MARK: - Main Panel
