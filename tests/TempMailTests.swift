@@ -152,7 +152,7 @@ struct TempMailTests {
         precondition(TempMailProvider.cloudflare.supportsCustomAddress)
         precondition(TempMailProvider.richmail.supportsCustomAddress)
         precondition(TempMailProvider.mailporary.supportsCustomAddress)
-        precondition(!TempMailProvider.mailporaryOutlook.supportsCustomAddress)
+        precondition(TempMailProvider.mailporaryOutlook.supportsCustomAddress)
         precondition(TempMailProvider.google.supportsCustomAddress)
 
         precondition(TempMailProvider.cloudflare.supportsRemoteDelete)
@@ -164,8 +164,12 @@ struct TempMailTests {
         precondition(TempMailProvider.cloudflare.usesDomainsList)
         precondition(TempMailProvider.richmail.usesDomainsList)
         precondition(TempMailProvider.mailporary.usesDomainsList)
-        precondition(!TempMailProvider.mailporaryOutlook.usesDomainsList)
+        precondition(TempMailProvider.mailporaryOutlook.usesDomainsList)
         precondition(!TempMailProvider.google.usesDomainsList)
+
+        precondition(TempMailDefaults.mailporaryOutlookDomains == ["outlook.com", "hotmail.com"])
+        precondition(TempMailParser.sanitizeLocalPart("tamarcalloway8895+w3e8y", allowPlus: true) == "tamarcalloway8895+w3e8y")
+        precondition(TempMailParser.sanitizeLocalPart("tamarcalloway8895+w3e8y") == "tamarcalloway8895w3e8y")
 
         // 10. Mailporary username generation, Outlook pool address validation & message parsing
         let mpUser = TempMailParser.generateMailporaryUsername()

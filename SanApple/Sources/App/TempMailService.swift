@@ -64,7 +64,6 @@ actor MailporarySessionManager {
         let config = URLSessionConfiguration.ephemeral
         config.httpCookieAcceptPolicy = .always
         config.httpShouldSetCookies = true
-        config.httpCookieStorage = HTTPCookieStorage()
         let session = URLSession(configuration: config)
 
         guard let navURL = URL(string: "\(base)/id") else {
@@ -112,6 +111,9 @@ actor MailporarySessionManager {
         var comps = URLComponents(string: base + path)
         if let queryItems, !queryItems.isEmpty {
             comps?.queryItems = queryItems
+            if let encoded = comps?.percentEncodedQuery {
+                comps?.percentEncodedQuery = encoded.replacingOccurrences(of: "+", with: "%2B")
+            }
         }
         guard let url = comps?.url else {
             throw TempMailError.invalidBaseURL
@@ -610,7 +612,9 @@ enum TempMailClient {
         switch provider {
         case .mailporary:
             return TempMailDefaults.mailporaryDomains
-        case .mailporaryOutlook, .google:
+        case .mailporaryOutlook:
+            return TempMailDefaults.mailporaryOutlookDomains
+        case .google:
             return []
         case .cloudflare, .richmail:
             break
@@ -1095,26 +1099,33 @@ final class TempMailStore: ObservableObject {
             return
 
         case .mailporaryOutlook:
-            domains = []
-            selectedDomain = ""
-            if silent { return }
             let base = currentProviderBaseURL
             guard TempMailParser.normalizeBaseURL(base) != nil else {
-                statusError = TempMailError.missingBaseURL.localizedDescription
-                statusNote = nil
+                domains = []
+                selectedDomain = ""
+                if !silent {
+                    statusError = TempMailError.missingBaseURL.localizedDescription
+                    statusNote = nil
+                }
                 return
             }
-            isLoadingDomains = true
-            statusError = nil
-            statusNote = "Verifying Mailporary session…"
-            defer { isLoadingDomains = false }
-            do {
-                try await MailporarySessionManager.shared.verifySession(baseURL: base)
+            domains = TempMailDefaults.mailporaryOutlookDomains
+            if !domains.contains(selectedDomain) {
+                selectedDomain = domains.first ?? ""
+            }
+            if !silent {
+                isLoadingDomains = true
                 statusError = nil
-                statusNote = "Mailporary session ready"
-            } catch {
-                statusError = error.localizedDescription
-                statusNote = nil
+                statusNote = "Verifying Mailporary session…"
+                defer { isLoadingDomains = false }
+                do {
+                    try await MailporarySessionManager.shared.verifySession(baseURL: base)
+                    statusError = nil
+                    statusNote = "Session ready · \(domains.count) domains"
+                } catch {
+                    statusError = error.localizedDescription
+                    statusNote = nil
+                }
             }
             return
 
@@ -1321,7 +1332,46 @@ final class TempMailStore: ObservableObject {
         let prov = provider
 
         if prov == .mailporaryOutlook {
-            statusError = TempMailError.unsupportedOperation("Outlook Pool assigns addresses automatically.").localizedDescription
+            let trimmedInput = username.trimmingCharacters(in: .whitespacesAndNewlines)
+            var rawLocal = trimmedInput
+            var targetDomain = domain.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if let atIdx = trimmedInput.firstIndex(of: "@") {
+                rawLocal = String(trimmedInput[..<atIdx])
+                let pastedDomain = String(trimmedInput[trimmedInput.index(after: atIdx)...])
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                    .lowercased()
+                if !pastedDomain.isEmpty {
+                    guard TempMailDefaults.mailporaryOutlookDomains.contains(pastedDomain) else {
+                        statusError = TempMailError.unsupportedOperation("Outlook Pool only supports @outlook.com and @hotmail.com addresses.").localizedDescription
+                        return
+                    }
+                    targetDomain = pastedDomain
+                }
+            }
+            let cleanLocal = TempMailParser.sanitizeLocalPart(rawLocal, allowPlus: true)
+            guard !cleanLocal.isEmpty else {
+                statusError = TempMailError.invalidUsername.localizedDescription
+                return
+            }
+            let base = currentProviderBaseURL
+            guard let normalizedBase = TempMailParser.normalizeBaseURL(base) else {
+                statusError = TempMailError.missingBaseURL.localizedDescription
+                return
+            }
+            if targetDomain.isEmpty || !TempMailDefaults.mailporaryOutlookDomains.contains(targetDomain) {
+                targetDomain = TempMailDefaults.mailporaryOutlookDomains.contains(selectedDomain)
+                    ? selectedDomain
+                    : (TempMailDefaults.mailporaryOutlookDomains.first ?? "outlook.com")
+            }
+
+            isGenerating = true
+            statusError = nil
+            defer { isGenerating = false }
+
+            let newAddress = "\(cleanLocal)@\(targetDomain)"
+            let entry = TempMailAddress(address: newAddress, provider: .mailporaryOutlook, baseURL: normalizedBase)
+            activateNewMailbox(entry)
+            await refreshInbox(silent: false)
             return
         }
 
